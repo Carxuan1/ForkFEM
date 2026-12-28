@@ -1,0 +1,82 @@
+# ForkFEM
+
+**从一条曲线查回原始任务，在 CPU 或 GPU 上运行三维有限元仿真，让本地 Agent 参与结果复核。**
+
+[English](README.md) · [力学原理](docs/mechanics.md) · [Agent 接口](docs/agents.md) · [调度架构](docs/architecture.md) · [验证记录](docs/verification.md)
+
+![ForkFEM 悬臂梁三条分支与测点时程](docs/preview-zh.png)
+
+作者 **Carxuan1**。下载仓库后双击 [docs/index.html](docs/index.html) 即可离线看回放。拖动模型旋转视角，点击分支单独显示，拖动时间轴比较同一时刻的位移。页面下方可以展开 Agent 操作记录、数值检查，也可以下载曲线。
+
+## 做仿真时的三个问题
+
+- **算例多了，怎样追踪每条曲线的来源？** 每个任务保留模型输入、运行状态、断点来源和干预记录。调度器管理本机队列、CPU 并发和单卡 GPU 占用。
+- **网格细了，哪些计算可以复用？** CUDA 求解器在采样之间把状态保存在显存里。从同一断点试不同动作时，分支前的计算可以共用。NumPy 后端可独立重放分支。
+- **数据不能出内网，Agent 能做什么？** MCP 通过标准输入输出通信，默认提供 5 个只读工具。改动队列和执行计算分别授权。数据需要留在本地时，客户端和模型也应采用本地部署。演示使用规则控制器，未内置模型。
+
+## 先跑一次
+
+在项目根目录使用 Python 3.11 或更新版本，建议先激活独立虚拟环境。
+
+```bash
+python -m pip install .
+python -m forkfem demo
+```
+
+命令结束后打开输出中的 `runs/<新编号>/index.html`。CPU 版本只依赖 NumPy。示例用一个可读的规则控制器，不需要大模型账号、显卡或商业求解器。
+
+如果安装了 NVIDIA 驱动和带 NVRTC 的 CUDA Toolkit，可以指定 GPU。请求失败会明确报错，不会改用 CPU 冒充 GPU 运行。
+
+```bash
+python -m forkfem demo --backend cuda
+python -m forkfem demo --mode twist
+python -m forkfem demo --mode axial
+```
+
+## 一根梁，三种选择
+
+梁已经开始振动。第 160 步，控制器通过 Agent 接口请求暂停，保存位移场和半步速度场。随后将居中速度按质量投影到初始激励振型，得到一个有符号的速度分量。这个时刻之后可以有不同的动作。
+
+| 分支 | 对速度场做一次干预 | 自由端采样位移绝对峰值 |
+|---|---|---:|
+| A | 减去投影分量 | 0.127 mm |
+| B | 保持原状态 | 0.298 mm |
+| C | 加上投影分量 | 0.553 mm |
+
+数值来自本仓库默认弯曲算例，统计区间为第 160 到第 2400 步，间隔 16 步。每个采样时刻先取自由端截面节点的平均 z 位移，再比较绝对值。离散采样可能漏掉真实极值。控制器只在 A、C 中选择，并用 CPU 分别重放这两条路径。
+
+B 用来检查重启。我们另外从零连续计算一次。两种运行在共同采样点保存的全场位移和半步速度必须逐字节一致，演示才能完成。
+
+**运行成功、记录完整、数值检查通过、实物验证是不同的判断。** 当前算例未经实物验证，不作为训练数据或工程设计依据。
+
+## 让自己的 Agent 接进来
+
+| 目的 | 命令 |
+|---|---|
+| 只预览网格、步长和存储预算 | `python -m forkfem call plan` |
+| 用标准输入输出提供只读 MCP 工具 | `python -m forkfem agent --mcp` |
+| 用 JSON Lines 允许提交、暂停和派生任务 | `python -m forkfem agent --execute` |
+| 执行最多 3 个排队的 CPU 任务 | `python -m forkfem worker --limit 3` |
+| 查看完整 12 个工具的参数定义 | `python -m forkfem tools --execute --drive` |
+
+默认只读。加 `--execute` 允许改动队列，另加 `--drive` 才允许执行任务和 CPU 重放。在独立可信的目录中开启这些权限。接入示例见 [MCP 客户端](examples/mcp_client.py) 和 [Python 暂停与分支](examples/queue_and_fork.py)。
+
+## 平台范围
+
+- **求解**　规则网格上的三维八节点实体，八点全积分，集中质量，显式交错时间积分。支持弯曲、扭转及轴向激励。
+- **设备**　双精度 NumPy 参考实现和原生 CUDA C++ 内核。GPU 在采样之间保留工作状态。
+- **调度**　SQLite 持久队列、本机进程锁、优先级和等待加权、CPU 工作槽、单 GPU 互斥、请求去重、中断恢复。
+- **复核**　断点来源、文件摘要、约束、端点独立能量积分、采样几何检查和 CPU 重放。
+- **边界**　仅覆盖单机、单用户、单块一端固支的长方体，以及各向同性小应变线弹性。尚未覆盖任意几何、接触、损伤、分布式求解或实物标定。没有宣称 GPU 加速倍数。
+
+## 参与和引用
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+默认跳过真机 CUDA 测试。启用方式见[验证记录](docs/verification.md)。欢迎提交能让现有检查误判的小算例，或能保留断点语义的新后端。请先看[贡献说明](CONTRIBUTING.md)。
+
+由 **Carxuan1** 发起，开发中使用了 AI 编程辅助。欢迎通过[引用信息](CITATION.cff)标注使用的版本，分享新算例时也欢迎附上原项目链接。
+
+Copyright © 2026 Carxuan1。项目采用 [GNU 通用公共许可证第 3 版](LICENSE)（仅限第 3 版，`GPL-3.0-only`）。作者及外部依赖说明见 [NOTICE](NOTICE)。

@@ -1,0 +1,14 @@
+cff-version: 1.2.0
+message: "If this software contributed to your work, please cite the version you used."
+title: "ForkFEM"
+type: software
+authors:
+  - name: "Carxuan1"
+version: "0.1.0"
+license: GPL-3.0-only
+abstract: "A local 3D finite element platform with forkable checkpoints, CPU and CUDA backends, and explicit agent permissions."
+keywords:
+  - finite elements
+  - CUDA
+  - numerical verification
+  - AI agents

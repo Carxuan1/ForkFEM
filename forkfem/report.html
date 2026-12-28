@@ -1,0 +1,1006 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="description" content="Replay a 3D finite element experiment from a common checkpoint. Inspect every recorded branch locally.">
+<title>ForkFEM · Carxuan1</title>
+<style>
+*{box-sizing:border-box}
+:root{--bg:#f3f4f1;--paper:#fff;--ink:#172328;--muted:#55646a;--line:#d9dfdc;--green:#0e6d58;--mono:'SFMono-Regular',Consolas,'Liberation Mono',monospace}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",Arial,sans-serif}
+button,input,select{font:inherit;color:inherit;cursor:pointer}button{border:0;background:transparent;padding:0}button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #36a68b;outline-offset:4px}
+main,header{width:min(1380px,93%);margin:auto}
+header,.brand,.row,.meta,.controls,.bar,.mini,.section,.tabs{display:flex;align-items:center}
+header,.bar,.section{justify-content:space-between}header{height:68px;border-bottom:1px solid #c9d0cb}
+.brand{font-size:22px;letter-spacing:-1px;font-weight:750;gap:9px}.brand svg{width:30px;height:30px}
+.meta{gap:14px;color:var(--muted);font:12px var(--mono)}.by{border-left:1px solid #c6cdca;margin-left:8px;padding-left:16px;font:13px var(--mono);letter-spacing:0;color:var(--muted)}
+#lang,#save{border:1px solid #bfcbc7;border-radius:6px;padding:6px 12px;font:600 13px "Segoe UI","Microsoft YaHei",sans-serif;color:var(--ink)}
+#lang:hover,#save:hover,.branch:hover{background:#eef4f2}
+.head{margin:27px 0 23px;display:flex;align-items:end;justify-content:space-between;gap:15px}
+h1,h2,p{margin:0}h1{font-size:clamp(30px,3.25vw,48px);line-height:1.15;letter-spacing:-1.7px;font-weight:660}
+h2{font-size:18px;font-weight:650;letter-spacing:-.25px}.sub{margin-top:10px;color:var(--muted);max-width:830px;font-size:15px}
+:lang(zh) h1{letter-spacing:-1px}:lang(zh) h2{letter-spacing:.1px}
+.eyebrow{font:600 11px/1.3 var(--mono);letter-spacing:1.3px;text-transform:uppercase;color:var(--muted)}
+.hardware{display:flex;align-items:flex-end;flex-direction:column;gap:6px;white-space:nowrap;font:12px var(--mono);color:var(--muted)}
+.badge{display:inline-flex;align-items:center;gap:7px;color:#095a47;background:#e1efe7;padding:6px 10px;border-radius:6px;font:600 12px var(--mono)}
+.dot{display:inline-block;background:currentColor;border-radius:50%;width:7px;height:7px}
+.grid{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(314px,1fr);gap:16px}
+.panel{border:1px solid var(--line);border-radius:15px;background:var(--paper);min-width:0}
+.stage{position:relative;background:#101f25;color:#eef7f5;overflow:hidden;display:flex;flex-direction:column;border:1px solid #23383f}
+.bar{gap:12px;padding:17px 20px;z-index:1}.bar .eyebrow{color:#b0c7cf}.step{font:13px var(--mono);color:#e6f3f4}
+#space{min-height:259px;flex:1;position:relative;background-image:radial-gradient(#759da42b .9px,transparent .9px);background-size:18px 18px}
+canvas{display:block;width:100%;height:100%}#mesh{position:absolute;inset:0;touch-action:pan-y;cursor:grab}#mesh:active{cursor:grabbing}
+#reset{display:flex;align-items:center;gap:6px;white-space:nowrap;color:#d7e5e6;font-size:12px;border:1px solid #40555c;padding:4px 10px;border-radius:5px}
+.meters{display:flex;align-items:center;gap:16px;font:12px var(--mono);padding:11px 20px;color:#bad0d5;justify-content:space-between}
+.controls{background:#182b33;padding:15px 19px;gap:15px;border-top:1px solid #31464d}
+#play{height:35px;width:35px;color:#0c2725;background:#c9f3e4;border-radius:50%;flex:none;display:grid;place-items:center}
+#play svg{display:block;width:17px;height:17px}#time{font:14px var(--mono);min-width:76px;text-align:right}input[type=range]{min-width:0;flex:1;height:5px;accent-color:#83dfc1;margin:0}
+.branches{padding:21px 23px 17px;display:flex;flex-direction:column}
+#parent{display:flex;align-items:center;gap:10px;margin:12px 0 12px;color:var(--muted);font-size:13px}
+#parent svg{color:var(--green);flex:none}#branchlist{display:grid;gap:9px}
+.branch{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px;padding:13px 12px;border:1px solid #dfe5e2;border-radius:9px;background:#fbfcfb;text-align:left;transition:background .15s}
+.branch[aria-pressed=true]{border-color:var(--c);background:var(--pale);box-shadow:inset 0 0 0 .5px var(--c)}
+.tag{font:700 15px var(--mono);display:grid;place-items:center;color:var(--c);border:1px solid currentColor;border-radius:7px;width:30px;height:30px}
+.bname{font-size:14px;font-weight:650;line-height:1.35}.bsub{color:var(--muted);font:12px/1.5 var(--mono);margin-top:3px}
+.value{text-align:right;font:600 23px/1.2 var(--mono);letter-spacing:-1px}.unit{font:11px var(--mono);color:var(--muted);letter-spacing:0}
+#all{color:var(--green);font-weight:600;font-size:13px;text-decoration:underline;text-underline-offset:4px}
+#all[aria-pressed=true]{text-decoration:none;color:var(--muted)}
+#outcome{margin-top:15px;color:var(--green);font-size:14px;line-height:1.5;font-weight:600}
+#explain{margin-top:5px;font-size:12px;line-height:1.5;color:var(--muted)}
+.chart{margin-top:16px;padding:17px 23px 9px}.section{gap:12px;flex-wrap:wrap}
+.legend{display:flex;align-items:center;gap:19px;color:var(--muted);font:12px var(--mono)}.legend span{display:flex;align-items:center;gap:7px}
+.line{width:19px;height:3px;border-radius:2px;display:block}#plotbox{height:181px;margin-top:8px}#plot{cursor:crosshair;touch-action:pan-y}
+details{margin:16px auto 0;padding:16px 23px}summary{cursor:pointer;font-size:15px;font-weight:600}#proof{display:grid;grid-template-columns:repeat(4,1fr);gap:13px;margin:18px 0}
+.cell{border-left:2px solid #c4d9d0;padding-left:12px;min-width:0}.cell strong{font:600 16px/1.5 var(--mono);overflow-wrap:anywhere;display:block}
+#methods,#limits,.foot{color:var(--muted);font-size:13px;line-height:1.7}#limits{margin:8px 0;font-weight:550}
+.foot{padding:20px 0 30px;display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap}
+#save{margin-top:10px}#seek{font:12px var(--mono);white-space:nowrap;color:#b2f0d5}
+#seek:hover{text-decoration:underline}.view-note{color:#a2b9c2}
+@media(min-width:1550px){#space{min-height:312px}#plotbox{height:213px}}
+@media(max-width:1000px){.grid{grid-template-columns:minmax(0,1.6fr) minmax(303px,1fr)}.branches{padding:17px 15px}.branch{padding:12px 9px;gap:8px}.value{font-size:20px}.hardware #device{display:none}.view-note{display:none}.bar{padding:15px 15px}.chart{padding:18px 15px 6px}.head{margin:22px 0 17px}}
+@media(max-width:800px){.grid{grid-template-columns:1fr;gap:12px}.hardware{display:none}.meta span{display:none}header{height:57px}.brand{font-size:20px}.by{padding-left:10px;margin-left:3px;font-size:12px}#space{min-height:clamp(185px,48vw,265px)}.sub{font-size:14px}.head{margin:20px 0 15px}.branches{padding:16px 17px}.branch{padding:11px 13px}.value{font-size:21px}.chart{margin-top:12px}#proof{grid-template-columns:1fr 1fr}.legend{gap:12px}.controls{padding:13px 14px;gap:10px}.bar{padding:13px 14px}.meters{padding:10px 14px}.chart h2{font-size:16px}#plotbox{height:155px}details{padding:15px 17px;margin-top:12px}.foot{gap:5px}.eyebrow{font-size:10px}.bar .eyebrow{letter-spacing:.5px}.step{font-size:12px}#reset{padding:3px 6px}#time{font-size:12px;min-width:64px}.panel{border-radius:11px}}
+@media(max-width:410px){.brand{font-size:18px;gap:5px}.by{font-size:11px}.bar{gap:5px}#reset{font-size:11px}.meters{font-size:11px}#seek{font-size:11px}.controls{gap:8px}.branch{padding:10px}.value{font-size:19px}h1{font-size:28px}}
+.trace{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 20px;padding:8px 0 0;margin:12px 0 0;list-style:none;counter-reset:trace}
+.trace li{min-width:0;display:flex;align-items:center;gap:11px;padding:9px 5px;border-top:1px solid var(--line);font-size:13px;counter-increment:trace}
+.trace li:before{content:counter(trace,decimal-leading-zero);font:12px var(--mono);color:var(--muted)}
+.trace code{font:600 13px var(--mono);color:var(--green)}.trace span{margin-left:auto;font:12px var(--mono);overflow-wrap:anywhere;text-align:right}
+@media(max-width:850px){.trace{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><div class="brand"><svg viewBox="0 0 36 36" aria-hidden="true" fill="none" stroke-linecap="round" stroke-width="3.4"><path d="M6 29V17Q6 12 12 12H24M6 16V7" stroke="#182729"/><path d="M6 27V24Q6 20 12 20H23Q29 20 29 13V7" stroke="#108369"/><circle cx="6" cy="6" r="3.7" fill="#182729"/><circle cx="29" cy="6" r="3.7" fill="#108369"/><circle cx="6" cy="29" r="3.7" fill="#182729"/></svg>ForkFEM<span class="by">Carxuan1</span></div><div class="meta"><span>HEX8 &nbsp;/&nbsp; FP64 &nbsp;/&nbsp; v0.1.0</span><button id="lang">中文</button></div></header>
+<main>
+<div class="head"><div><h1 id="title"></h1><p class="sub" id="sub"></p></div><div class="hardware"><span class="badge"><i class="dot"></i><span id="backend"></span></span><span id="device"></span></div></div>
+<div class="grid">
+<section class="panel stage">
+<div class="bar"><div class="eyebrow" id="meshlabel"></div><span class="step" id="step"></span><button id="reset"></button></div>
+<div id="space"><canvas id="mesh"></canvas></div>
+<div class="meters"><span id="scale"></span><span class="view-note" id="rotate"></span><button id="seek"></button></div>
+<div class="controls"><button id="play"></button><input type="range" min="0" step="1" id="slider"><output for="slider" id="time"></output></div>
+</section>
+<section class="panel branches">
+<div class="section"><h2 id="branchtitle"></h2><button id="all" aria-pressed="true"></button></div>
+<div id="parent"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="5" cy="15" r="2.4"/><circle cx="15" cy="5" r="2.4"/><circle cx="5" cy="5" r="2.4"/><path d="M5 7V13M15 7Q15 12 5 12"/></svg><span id="parentlabel"></span></div>
+<div id="branchlist"></div><div id="outcome"></div><div id="explain"></div>
+</section>
+</div>
+<section class="panel chart"><div class="section"><h2 id="charttitle"></h2><div class="legend" id="legend"></div></div><div id="plotbox"><canvas id="plot"></canvas></div></section>
+<details class="panel" id="protocol"><summary id="traceTitle"></summary><ol class="trace" id="trace"></ol></details>
+<details class="panel" id="checks"><summary id="checkTitle"></summary><div id="proof"></div><p id="methods"></p><p id="limits"></p><button id="save"></button></details>
+<details class="panel" id="license"><summary id="licenseLabel">Copyright © 2026 Carxuan1 · GPL-3.0-only</summary>
+<p id="terms"></p>
+<pre id="licenseText" style="font:13px/1.5 monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:24rem;overflow:auto" tabindex="0">                    GNU GENERAL PUBLIC LICENSE
+                       Version 3, 29 June 2007
+
+ Copyright (C) 2007 Free Software Foundation, Inc. &lt;https://fsf.org/&gt;
+ Everyone is permitted to copy and distribute verbatim copies
+ of this license document, but changing it is not allowed.
+
+                            Preamble
+
+  The GNU General Public License is a free, copyleft license for
+software and other kinds of works.
+
+  The licenses for most software and other practical works are designed
+to take away your freedom to share and change the works.  By contrast,
+the GNU General Public License is intended to guarantee your freedom to
+share and change all versions of a program--to make sure it remains free
+software for all its users.  We, the Free Software Foundation, use the
+GNU General Public License for most of our software; it applies also to
+any other work released this way by its authors.  You can apply it to
+your programs, too.
+
+  When we speak of free software, we are referring to freedom, not
+price.  Our General Public Licenses are designed to make sure that you
+have the freedom to distribute copies of free software (and charge for
+them if you wish), that you receive source code or can get it if you
+want it, that you can change the software or use pieces of it in new
+free programs, and that you know you can do these things.
+
+  To protect your rights, we need to prevent others from denying you
+these rights or asking you to surrender the rights.  Therefore, you have
+certain responsibilities if you distribute copies of the software, or if
+you modify it: responsibilities to respect the freedom of others.
+
+  For example, if you distribute copies of such a program, whether
+gratis or for a fee, you must pass on to the recipients the same
+freedoms that you received.  You must make sure that they, too, receive
+or can get the source code.  And you must show them these terms so they
+know their rights.
+
+  Developers that use the GNU GPL protect your rights with two steps:
+(1) assert copyright on the software, and (2) offer you this License
+giving you legal permission to copy, distribute and/or modify it.
+
+  For the developers' and authors' protection, the GPL clearly explains
+that there is no warranty for this free software.  For both users' and
+authors' sake, the GPL requires that modified versions be marked as
+changed, so that their problems will not be attributed erroneously to
+authors of previous versions.
+
+  Some devices are designed to deny users access to install or run
+modified versions of the software inside them, although the manufacturer
+can do so.  This is fundamentally incompatible with the aim of
+protecting users' freedom to change the software.  The systematic
+pattern of such abuse occurs in the area of products for individuals to
+use, which is precisely where it is most unacceptable.  Therefore, we
+have designed this version of the GPL to prohibit the practice for those
+products.  If such problems arise substantially in other domains, we
+stand ready to extend this provision to those domains in future versions
+of the GPL, as needed to protect the freedom of users.
+
+  Finally, every program is threatened constantly by software patents.
+States should not allow patents to restrict development and use of
+software on general-purpose computers, but in those that do, we wish to
+avoid the special danger that patents applied to a free program could
+make it effectively proprietary.  To prevent this, the GPL assures that
+patents cannot be used to render the program non-free.
+
+  The precise terms and conditions for copying, distribution and
+modification follow.
+
+                       TERMS AND CONDITIONS
+
+  0. Definitions.
+
+  "This License" refers to version 3 of the GNU General Public License.
+
+  "Copyright" also means copyright-like laws that apply to other kinds of
+works, such as semiconductor masks.
+
+  "The Program" refers to any copyrightable work licensed under this
+License.  Each licensee is addressed as "you".  "Licensees" and
+"recipients" may be individuals or organizations.
+
+  To "modify" a work means to copy from or adapt all or part of the work
+in a fashion requiring copyright permission, other than the making of an
+exact copy.  The resulting work is called a "modified version" of the
+earlier work or a work "based on" the earlier work.
+
+  A "covered work" means either the unmodified Program or a work based
+on the Program.
+
+  To "propagate" a work means to do anything with it that, without
+permission, would make you directly or secondarily liable for
+infringement under applicable copyright law, except executing it on a
+computer or modifying a private copy.  Propagation includes copying,
+distribution (with or without modification), making available to the
+public, and in some countries other activities as well.
+
+  To "convey" a work means any kind of propagation that enables other
+parties to make or receive copies.  Mere interaction with a user through
+a computer network, with no transfer of a copy, is not conveying.
+
+  An interactive user interface displays "Appropriate Legal Notices"
+to the extent that it includes a convenient and prominently visible
+feature that (1) displays an appropriate copyright notice, and (2)
+tells the user that there is no warranty for the work (except to the
+extent that warranties are provided), that licensees may convey the
+work under this License, and how to view a copy of this License.  If
+the interface presents a list of user commands or options, such as a
+menu, a prominent item in the list meets this criterion.
+
+  1. Source Code.
+
+  The "source code" for a work means the preferred form of the work
+for making modifications to it.  "Object code" means any non-source
+form of a work.
+
+  A "Standard Interface" means an interface that either is an official
+standard defined by a recognized standards body, or, in the case of
+interfaces specified for a particular programming language, one that
+is widely used among developers working in that language.
+
+  The "System Libraries" of an executable work include anything, other
+than the work as a whole, that (a) is included in the normal form of
+packaging a Major Component, but which is not part of that Major
+Component, and (b) serves only to enable use of the work with that
+Major Component, or to implement a Standard Interface for which an
+implementation is available to the public in source code form.  A
+"Major Component", in this context, means a major essential component
+(kernel, window system, and so on) of the specific operating system
+(if any) on which the executable work runs, or a compiler used to
+produce the work, or an object code interpreter used to run it.
+
+  The "Corresponding Source" for a work in object code form means all
+the source code needed to generate, install, and (for an executable
+work) run the object code and to modify the work, including scripts to
+control those activities.  However, it does not include the work's
+System Libraries, or general-purpose tools or generally available free
+programs which are used unmodified in performing those activities but
+which are not part of the work.  For example, Corresponding Source
+includes interface definition files associated with source files for
+the work, and the source code for shared libraries and dynamically
+linked subprograms that the work is specifically designed to require,
+such as by intimate data communication or control flow between those
+subprograms and other parts of the work.
+
+  The Corresponding Source need not include anything that users
+can regenerate automatically from other parts of the Corresponding
+Source.
+
+  The Corresponding Source for a work in source code form is that
+same work.
+
+  2. Basic Permissions.
+
+  All rights granted under this License are granted for the term of
+copyright on the Program, and are irrevocable provided the stated
+conditions are met.  This License explicitly affirms your unlimited
+permission to run the unmodified Program.  The output from running a
+covered work is covered by this License only if the output, given its
+content, constitutes a covered work.  This License acknowledges your
+rights of fair use or other equivalent, as provided by copyright law.
+
+  You may make, run and propagate covered works that you do not
+convey, without conditions so long as your license otherwise remains
+in force.  You may convey covered works to others for the sole purpose
+of having them make modifications exclusively for you, or provide you
+with facilities for running those works, provided that you comply with
+the terms of this License in conveying all material for which you do
+not control copyright.  Those thus making or running the covered works
+for you must do so exclusively on your behalf, under your direction
+and control, on terms that prohibit them from making any copies of
+your copyrighted material outside their relationship with you.
+
+  Conveying under any other circumstances is permitted solely under
+the conditions stated below.  Sublicensing is not allowed; section 10
+makes it unnecessary.
+
+  3. Protecting Users' Legal Rights From Anti-Circumvention Law.
+
+  No covered work shall be deemed part of an effective technological
+measure under any applicable law fulfilling obligations under article
+11 of the WIPO copyright treaty adopted on 20 December 1996, or
+similar laws prohibiting or restricting circumvention of such
+measures.
+
+  When you convey a covered work, you waive any legal power to forbid
+circumvention of technological measures to the extent such circumvention
+is effected by exercising rights under this License with respect to
+the covered work, and you disclaim any intention to limit operation or
+modification of the work as a means of enforcing, against the work's
+users, your or third parties' legal rights to forbid circumvention of
+technological measures.
+
+  4. Conveying Verbatim Copies.
+
+  You may convey verbatim copies of the Program's source code as you
+receive it, in any medium, provided that you conspicuously and
+appropriately publish on each copy an appropriate copyright notice;
+keep intact all notices stating that this License and any
+non-permissive terms added in accord with section 7 apply to the code;
+keep intact all notices of the absence of any warranty; and give all
+recipients a copy of this License along with the Program.
+
+  You may charge any price or no price for each copy that you convey,
+and you may offer support or warranty protection for a fee.
+
+  5. Conveying Modified Source Versions.
+
+  You may convey a work based on the Program, or the modifications to
+produce it from the Program, in the form of source code under the
+terms of section 4, provided that you also meet all of these conditions:
+
+    a) The work must carry prominent notices stating that you modified
+    it, and giving a relevant date.
+
+    b) The work must carry prominent notices stating that it is
+    released under this License and any conditions added under section
+    7.  This requirement modifies the requirement in section 4 to
+    "keep intact all notices".
+
+    c) You must license the entire work, as a whole, under this
+    License to anyone who comes into possession of a copy.  This
+    License will therefore apply, along with any applicable section 7
+    additional terms, to the whole of the work, and all its parts,
+    regardless of how they are packaged.  This License gives no
+    permission to license the work in any other way, but it does not
+    invalidate such permission if you have separately received it.
+
+    d) If the work has interactive user interfaces, each must display
+    Appropriate Legal Notices; however, if the Program has interactive
+    interfaces that do not display Appropriate Legal Notices, your
+    work need not make them do so.
+
+  A compilation of a covered work with other separate and independent
+works, which are not by their nature extensions of the covered work,
+and which are not combined with it such as to form a larger program,
+in or on a volume of a storage or distribution medium, is called an
+"aggregate" if the compilation and its resulting copyright are not
+used to limit the access or legal rights of the compilation's users
+beyond what the individual works permit.  Inclusion of a covered work
+in an aggregate does not cause this License to apply to the other
+parts of the aggregate.
+
+  6. Conveying Non-Source Forms.
+
+  You may convey a covered work in object code form under the terms
+of sections 4 and 5, provided that you also convey the
+machine-readable Corresponding Source under the terms of this License,
+in one of these ways:
+
+    a) Convey the object code in, or embodied in, a physical product
+    (including a physical distribution medium), accompanied by the
+    Corresponding Source fixed on a durable physical medium
+    customarily used for software interchange.
+
+    b) Convey the object code in, or embodied in, a physical product
+    (including a physical distribution medium), accompanied by a
+    written offer, valid for at least three years and valid for as
+    long as you offer spare parts or customer support for that product
+    model, to give anyone who possesses the object code either (1) a
+    copy of the Corresponding Source for all the software in the
+    product that is covered by this License, on a durable physical
+    medium customarily used for software interchange, for a price no
+    more than your reasonable cost of physically performing this
+    conveying of source, or (2) access to copy the
+    Corresponding Source from a network server at no charge.
+
+    c) Convey individual copies of the object code with a copy of the
+    written offer to provide the Corresponding Source.  This
+    alternative is allowed only occasionally and noncommercially, and
+    only if you received the object code with such an offer, in accord
+    with subsection 6b.
+
+    d) Convey the object code by offering access from a designated
+    place (gratis or for a charge), and offer equivalent access to the
+    Corresponding Source in the same way through the same place at no
+    further charge.  You need not require recipients to copy the
+    Corresponding Source along with the object code.  If the place to
+    copy the object code is a network server, the Corresponding Source
+    may be on a different server (operated by you or a third party)
+    that supports equivalent copying facilities, provided you maintain
+    clear directions next to the object code saying where to find the
+    Corresponding Source.  Regardless of what server hosts the
+    Corresponding Source, you remain obligated to ensure that it is
+    available for as long as needed to satisfy these requirements.
+
+    e) Convey the object code using peer-to-peer transmission, provided
+    you inform other peers where the object code and Corresponding
+    Source of the work are being offered to the general public at no
+    charge under subsection 6d.
+
+  A separable portion of the object code, whose source code is excluded
+from the Corresponding Source as a System Library, need not be
+included in conveying the object code work.
+
+  A "User Product" is either (1) a "consumer product", which means any
+tangible personal property which is normally used for personal, family,
+or household purposes, or (2) anything designed or sold for incorporation
+into a dwelling.  In determining whether a product is a consumer product,
+doubtful cases shall be resolved in favor of coverage.  For a particular
+product received by a particular user, "normally used" refers to a
+typical or common use of that class of product, regardless of the status
+of the particular user or of the way in which the particular user
+actually uses, or expects or is expected to use, the product.  A product
+is a consumer product regardless of whether the product has substantial
+commercial, industrial or non-consumer uses, unless such uses represent
+the only significant mode of use of the product.
+
+  "Installation Information" for a User Product means any methods,
+procedures, authorization keys, or other information required to install
+and execute modified versions of a covered work in that User Product from
+a modified version of its Corresponding Source.  The information must
+suffice to ensure that the continued functioning of the modified object
+code is in no case prevented or interfered with solely because
+modification has been made.
+
+  If you convey an object code work under this section in, or with, or
+specifically for use in, a User Product, and the conveying occurs as
+part of a transaction in which the right of possession and use of the
+User Product is transferred to the recipient in perpetuity or for a
+fixed term (regardless of how the transaction is characterized), the
+Corresponding Source conveyed under this section must be accompanied
+by the Installation Information.  But this requirement does not apply
+if neither you nor any third party retains the ability to install
+modified object code on the User Product (for example, the work has
+been installed in ROM).
+
+  The requirement to provide Installation Information does not include a
+requirement to continue to provide support service, warranty, or updates
+for a work that has been modified or installed by the recipient, or for
+the User Product in which it has been modified or installed.  Access to a
+network may be denied when the modification itself materially and
+adversely affects the operation of the network or violates the rules and
+protocols for communication across the network.
+
+  Corresponding Source conveyed, and Installation Information provided,
+in accord with this section must be in a format that is publicly
+documented (and with an implementation available to the public in
+source code form), and must require no special password or key for
+unpacking, reading or copying.
+
+  7. Additional Terms.
+
+  "Additional permissions" are terms that supplement the terms of this
+License by making exceptions from one or more of its conditions.
+Additional permissions that are applicable to the entire Program shall
+be treated as though they were included in this License, to the extent
+that they are valid under applicable law.  If additional permissions
+apply only to part of the Program, that part may be used separately
+under those permissions, but the entire Program remains governed by
+this License without regard to the additional permissions.
+
+  When you convey a copy of a covered work, you may at your option
+remove any additional permissions from that copy, or from any part of
+it.  (Additional permissions may be written to require their own
+removal in certain cases when you modify the work.)  You may place
+additional permissions on material, added by you to a covered work,
+for which you have or can give appropriate copyright permission.
+
+  Notwithstanding any other provision of this License, for material you
+add to a covered work, you may (if authorized by the copyright holders of
+that material) supplement the terms of this License with terms:
+
+    a) Disclaiming warranty or limiting liability differently from the
+    terms of sections 15 and 16 of this License; or
+
+    b) Requiring preservation of specified reasonable legal notices or
+    author attributions in that material or in the Appropriate Legal
+    Notices displayed by works containing it; or
+
+    c) Prohibiting misrepresentation of the origin of that material, or
+    requiring that modified versions of such material be marked in
+    reasonable ways as different from the original version; or
+
+    d) Limiting the use for publicity purposes of names of licensors or
+    authors of the material; or
+
+    e) Declining to grant rights under trademark law for use of some
+    trade names, trademarks, or service marks; or
+
+    f) Requiring indemnification of licensors and authors of that
+    material by anyone who conveys the material (or modified versions of
+    it) with contractual assumptions of liability to the recipient, for
+    any liability that these contractual assumptions directly impose on
+    those licensors and authors.
+
+  All other non-permissive additional terms are considered "further
+restrictions" within the meaning of section 10.  If the Program as you
+received it, or any part of it, contains a notice stating that it is
+governed by this License along with a term that is a further
+restriction, you may remove that term.  If a license document contains
+a further restriction but permits relicensing or conveying under this
+License, you may add to a covered work material governed by the terms
+of that license document, provided that the further restriction does
+not survive such relicensing or conveying.
+
+  If you add terms to a covered work in accord with this section, you
+must place, in the relevant source files, a statement of the
+additional terms that apply to those files, or a notice indicating
+where to find the applicable terms.
+
+  Additional terms, permissive or non-permissive, may be stated in the
+form of a separately written license, or stated as exceptions;
+the above requirements apply either way.
+
+  8. Termination.
+
+  You may not propagate or modify a covered work except as expressly
+provided under this License.  Any attempt otherwise to propagate or
+modify it is void, and will automatically terminate your rights under
+this License (including any patent licenses granted under the third
+paragraph of section 11).
+
+  However, if you cease all violation of this License, then your
+license from a particular copyright holder is reinstated (a)
+provisionally, unless and until the copyright holder explicitly and
+finally terminates your license, and (b) permanently, if the copyright
+holder fails to notify you of the violation by some reasonable means
+prior to 60 days after the cessation.
+
+  Moreover, your license from a particular copyright holder is
+reinstated permanently if the copyright holder notifies you of the
+violation by some reasonable means, this is the first time you have
+received notice of violation of this License (for any work) from that
+copyright holder, and you cure the violation prior to 30 days after
+your receipt of the notice.
+
+  Termination of your rights under this section does not terminate the
+licenses of parties who have received copies or rights from you under
+this License.  If your rights have been terminated and not permanently
+reinstated, you do not qualify to receive new licenses for the same
+material under section 10.
+
+  9. Acceptance Not Required for Having Copies.
+
+  You are not required to accept this License in order to receive or
+run a copy of the Program.  Ancillary propagation of a covered work
+occurring solely as a consequence of using peer-to-peer transmission
+to receive a copy likewise does not require acceptance.  However,
+nothing other than this License grants you permission to propagate or
+modify any covered work.  These actions infringe copyright if you do
+not accept this License.  Therefore, by modifying or propagating a
+covered work, you indicate your acceptance of this License to do so.
+
+  10. Automatic Licensing of Downstream Recipients.
+
+  Each time you convey a covered work, the recipient automatically
+receives a license from the original licensors, to run, modify and
+propagate that work, subject to this License.  You are not responsible
+for enforcing compliance by third parties with this License.
+
+  An "entity transaction" is a transaction transferring control of an
+organization, or substantially all assets of one, or subdividing an
+organization, or merging organizations.  If propagation of a covered
+work results from an entity transaction, each party to that
+transaction who receives a copy of the work also receives whatever
+licenses to the work the party's predecessor in interest had or could
+give under the previous paragraph, plus a right to possession of the
+Corresponding Source of the work from the predecessor in interest, if
+the predecessor has it or can get it with reasonable efforts.
+
+  You may not impose any further restrictions on the exercise of the
+rights granted or affirmed under this License.  For example, you may
+not impose a license fee, royalty, or other charge for exercise of
+rights granted under this License, and you may not initiate litigation
+(including a cross-claim or counterclaim in a lawsuit) alleging that
+any patent claim is infringed by making, using, selling, offering for
+sale, or importing the Program or any portion of it.
+
+  11. Patents.
+
+  A "contributor" is a copyright holder who authorizes use under this
+License of the Program or a work on which the Program is based.  The
+work thus licensed is called the contributor's "contributor version".
+
+  A contributor's "essential patent claims" are all patent claims
+owned or controlled by the contributor, whether already acquired or
+hereafter acquired, that would be infringed by some manner, permitted
+by this License, of making, using, or selling its contributor version,
+but do not include claims that would be infringed only as a
+consequence of further modification of the contributor version.  For
+purposes of this definition, "control" includes the right to grant
+patent sublicenses in a manner consistent with the requirements of
+this License.
+
+  Each contributor grants you a non-exclusive, worldwide, royalty-free
+patent license under the contributor's essential patent claims, to
+make, use, sell, offer for sale, import and otherwise run, modify and
+propagate the contents of its contributor version.
+
+  In the following three paragraphs, a "patent license" is any express
+agreement or commitment, however denominated, not to enforce a patent
+(such as an express permission to practice a patent or covenant not to
+sue for patent infringement).  To "grant" such a patent license to a
+party means to make such an agreement or commitment not to enforce a
+patent against the party.
+
+  If you convey a covered work, knowingly relying on a patent license,
+and the Corresponding Source of the work is not available for anyone
+to copy, free of charge and under the terms of this License, through a
+publicly available network server or other readily accessible means,
+then you must either (1) cause the Corresponding Source to be so
+available, or (2) arrange to deprive yourself of the benefit of the
+patent license for this particular work, or (3) arrange, in a manner
+consistent with the requirements of this License, to extend the patent
+license to downstream recipients.  "Knowingly relying" means you have
+actual knowledge that, but for the patent license, your conveying the
+covered work in a country, or your recipient's use of the covered work
+in a country, would infringe one or more identifiable patents in that
+country that you have reason to believe are valid.
+
+  If, pursuant to or in connection with a single transaction or
+arrangement, you convey, or propagate by procuring conveyance of, a
+covered work, and grant a patent license to some of the parties
+receiving the covered work authorizing them to use, propagate, modify
+or convey a specific copy of the covered work, then the patent license
+you grant is automatically extended to all recipients of the covered
+work and works based on it.
+
+  A patent license is "discriminatory" if it does not include within
+the scope of its coverage, prohibits the exercise of, or is
+conditioned on the non-exercise of one or more of the rights that are
+specifically granted under this License.  You may not convey a covered
+work if you are a party to an arrangement with a third party that is
+in the business of distributing software, under which you make payment
+to the third party based on the extent of your activity of conveying
+the work, and under which the third party grants, to any of the
+parties who would receive the covered work from you, a discriminatory
+patent license (a) in connection with copies of the covered work
+conveyed by you (or copies made from those copies), or (b) primarily
+for and in connection with specific products or compilations that
+contain the covered work, unless you entered into that arrangement,
+or that patent license was granted, prior to 28 March 2007.
+
+  Nothing in this License shall be construed as excluding or limiting
+any implied license or other defenses to infringement that may
+otherwise be available to you under applicable patent law.
+
+  12. No Surrender of Others' Freedom.
+
+  If conditions are imposed on you (whether by court order, agreement or
+otherwise) that contradict the conditions of this License, they do not
+excuse you from the conditions of this License.  If you cannot convey a
+covered work so as to satisfy simultaneously your obligations under this
+License and any other pertinent obligations, then as a consequence you may
+not convey it at all.  For example, if you agree to terms that obligate you
+to collect a royalty for further conveying from those to whom you convey
+the Program, the only way you could satisfy both those terms and this
+License would be to refrain entirely from conveying the Program.
+
+  13. Use with the GNU Affero General Public License.
+
+  Notwithstanding any other provision of this License, you have
+permission to link or combine any covered work with a work licensed
+under version 3 of the GNU Affero General Public License into a single
+combined work, and to convey the resulting work.  The terms of this
+License will continue to apply to the part which is the covered work,
+but the special requirements of the GNU Affero General Public License,
+section 13, concerning interaction through a network will apply to the
+combination as such.
+
+  14. Revised Versions of this License.
+
+  The Free Software Foundation may publish revised and/or new versions of
+the GNU General Public License from time to time.  Such new versions will
+be similar in spirit to the present version, but may differ in detail to
+address new problems or concerns.
+
+  Each version is given a distinguishing version number.  If the
+Program specifies that a certain numbered version of the GNU General
+Public License "or any later version" applies to it, you have the
+option of following the terms and conditions either of that numbered
+version or of any later version published by the Free Software
+Foundation.  If the Program does not specify a version number of the
+GNU General Public License, you may choose any version ever published
+by the Free Software Foundation.
+
+  If the Program specifies that a proxy can decide which future
+versions of the GNU General Public License can be used, that proxy's
+public statement of acceptance of a version permanently authorizes you
+to choose that version for the Program.
+
+  Later license versions may give you additional or different
+permissions.  However, no additional obligations are imposed on any
+author or copyright holder as a result of your choosing to follow a
+later version.
+
+  15. Disclaimer of Warranty.
+
+  THERE IS NO WARRANTY FOR THE PROGRAM, TO THE EXTENT PERMITTED BY
+APPLICABLE LAW.  EXCEPT WHEN OTHERWISE STATED IN WRITING THE COPYRIGHT
+HOLDERS AND/OR OTHER PARTIES PROVIDE THE PROGRAM "AS IS" WITHOUT WARRANTY
+OF ANY KIND, EITHER EXPRESSED OR IMPLIED, INCLUDING, BUT NOT LIMITED TO,
+THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+PURPOSE.  THE ENTIRE RISK AS TO THE QUALITY AND PERFORMANCE OF THE PROGRAM
+IS WITH YOU.  SHOULD THE PROGRAM PROVE DEFECTIVE, YOU ASSUME THE COST OF
+ALL NECESSARY SERVICING, REPAIR OR CORRECTION.
+
+  16. Limitation of Liability.
+
+  IN NO EVENT UNLESS REQUIRED BY APPLICABLE LAW OR AGREED TO IN WRITING
+WILL ANY COPYRIGHT HOLDER, OR ANY OTHER PARTY WHO MODIFIES AND/OR CONVEYS
+THE PROGRAM AS PERMITTED ABOVE, BE LIABLE TO YOU FOR DAMAGES, INCLUDING ANY
+GENERAL, SPECIAL, INCIDENTAL OR CONSEQUENTIAL DAMAGES ARISING OUT OF THE
+USE OR INABILITY TO USE THE PROGRAM (INCLUDING BUT NOT LIMITED TO LOSS OF
+DATA OR DATA BEING RENDERED INACCURATE OR LOSSES SUSTAINED BY YOU OR THIRD
+PARTIES OR A FAILURE OF THE PROGRAM TO OPERATE WITH ANY OTHER PROGRAMS),
+EVEN IF SUCH HOLDER OR OTHER PARTY HAS BEEN ADVISED OF THE POSSIBILITY OF
+SUCH DAMAGES.
+
+  17. Interpretation of Sections 15 and 16.
+
+  If the disclaimer of warranty and limitation of liability provided
+above cannot be given local legal effect according to their terms,
+reviewing courts shall apply local law that most closely approximates
+an absolute waiver of all civil liability in connection with the
+Program, unless a warranty or assumption of liability accompanies a
+copy of the Program in return for a fee.
+
+                     END OF TERMS AND CONDITIONS
+
+            How to Apply These Terms to Your New Programs
+
+  If you develop a new program, and you want it to be of the greatest
+possible use to the public, the best way to achieve this is to make it
+free software which everyone can redistribute and change under these terms.
+
+  To do so, attach the following notices to the program.  It is safest
+to attach them to the start of each source file to most effectively
+state the exclusion of warranty; and each file should have at least
+the "copyright" line and a pointer to where the full notice is found.
+
+    &lt;one line to give the program's name and a brief idea of what it does.&gt;
+    Copyright (C) &lt;year&gt;  &lt;name of author&gt;
+
+    This program is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    This program is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with this program.  If not, see &lt;https://www.gnu.org/licenses/&gt;.
+
+Also add information on how to contact you by electronic and paper mail.
+
+  If the program does terminal interaction, make it output a short
+notice like this when it starts in an interactive mode:
+
+    &lt;program&gt;  Copyright (C) &lt;year&gt;  &lt;name of author&gt;
+    This program comes with ABSOLUTELY NO WARRANTY; for details type `show w'.
+    This is free software, and you are welcome to redistribute it
+    under certain conditions; type `show c' for details.
+
+The hypothetical commands `show w' and `show c' should show the appropriate
+parts of the General Public License.  Of course, your program's commands
+might be different; for a GUI interface, you would use an "about box".
+
+  You should also get your employer (if you work as a programmer) or school,
+if any, to sign a "copyright disclaimer" for the program, if necessary.
+For more information on this, and how to apply and follow the GNU GPL, see
+&lt;https://www.gnu.org/licenses/&gt;.
+
+  The GNU General Public License does not permit incorporating your program
+into proprietary programs.  If your program is a subroutine library, you
+may consider it more useful to permit linking proprietary applications with
+the library.  If this is what you want to do, use the GNU Lesser General
+Public License instead of this License.  But first, please read
+&lt;https://www.gnu.org/licenses/why-not-lgpl.html&gt;.
+</pre></details>
+<div class="foot"><span id="foot"></span><span>ForkFEM &nbsp; / &nbsp; Carxuan1 &nbsp; / &nbsp; GPL-3.0-only</span></div>
+</main>
+<script type="application/json" id="data">__FORKFEM_PAYLOAD__</script>
+<script>
+"use strict";
+const el=id=>document.getElementById(id), d=JSON.parse(el('data').textContent);
+const [nx,ny,nz]=d.shape,[L,W,H]=d.case.size_m, frames=d.tip[0].length, count=nx*ny*nz;
+const raw=atob(d.surface), bytes=Uint8Array.from(raw,c=>c.charCodeAt(0)), buffer=new DataView(bytes.buffer);
+const colors=['#037658','#647483','#bd4c18'], bright=['#5ff1bd','#bac9d6','#ff9a5f'], pale=['#edf8f3','#f4f6f8','#fff4ec'], names=['A','B','C'];
+const abs=Math.abs, max=Math.max, min=Math.min, clamp=(v,a,b)=>max(a,min(b,v)), peak=max(...d.peaks_mm);
+const time=i=>i*d.dt*d.stride*1000, fmt=x=>x.toFixed(3), cut=d.checkpoint;
+const channel=(b,i,k,a)=>buffer.getInt16(2*(((b*frames+i)*count+k)*3+a),true)*d.scale;
+const scale=max(1,Math.round(.225*L/(32000*d.scale)/5)*5);
+const peakFrame=d.tip[2].reduce((best,v,i)=>abs(v)>abs(d.tip[2][best])?i:best,cut);
+let frame=peakFrame, focus=-1, angle=-.25, tilt=.28, playing=false, last=0;
+let zh=(location.hash==='#zh'||(location.hash!=='#en' && navigator.language.toLowerCase().startsWith('zh')));
+const tr=(en,cn)=>zh?cn:en, put=(id,en,cn)=>el(id).textContent=tr(en,cn);
+function labels(){
+ document.documentElement.lang=zh?'zh':'en';
+ const mode=tr({bend:'Bending',twist:'Torsion',axial:'Axial motion'}[d.mode],{bend:'弯曲',twist:'扭转',axial:'轴向振动'}[d.mode]);
+ put('lang','中文','EN');
+ put('title','One checkpoint, three futures.','同一个断点，三条振动轨迹');
+ put('sub','A controller uses the agent API to pause a vibrating beam at step 160 and test two opposite impulses.','控制器通过 Agent 接口在第 160 步暂停仿真。哪种干预能减小悬臂梁的振幅？');
+ const chip=d.backend==='cuda'?'CUDA':'CPU';
+ put('backend',chip+' · Recorded simulation',chip+' · 数值回放');
+ el('device').textContent=d.device.device||'NumPy '+d.device.numpy;
+ put('meshlabel',mode+' · '+d.cells+' Hex8',mode+' · '+d.cells+' 个单元');
+ put('reset','Reset view','重置视角'); put('rotate','Drag to rotate','横向拖动旋转');
+ put('scale','Displacement ×'+scale,'位移放大 '+scale+' 倍');
+ put('seek','↤ Checkpoint','↤ 回到断点');
+ put('branchtitle','Peak |tip motion|','测点位移绝对峰值');
+ put('all','Overlay all','叠加全部');
+ put('parentlabel','Fork at '+fmt(time(cut))+' ms · '+d.nodes+' nodes','断点 '+fmt(time(cut))+' ms · '+d.nodes+' 个节点');
+ put('charttitle','Tip displacement (mm)','测点位移（mm）');
+ put('checkTitle','How was this checked?','这些结果经过了哪些检查？');
+ put('traceTitle','Inspect the agent and worker log','查看 Agent 操作和任务执行记录');
+ el('trace').replaceChildren();
+ for(const event of d.trace||[]){
+  const row=document.createElement('li'), a=event.args, key=document.createElement('code'), val=document.createElement('span');
+  key.textContent=event.op;
+  if(event.op==='plan')val.textContent=a.backend.toUpperCase()+' · '+a.steps+tr(' steps',' 步');
+  if(event.op==='submit')val.textContent=a.key+' / '+a.steps+tr(' steps',' 步');
+  if(event.op==='fork')val.textContent=a.key+' / '+fmt(a.kick_m_s)+' m/s';
+  if(event.op==='worker')val.textContent=d.slot+' / '+event.id.slice(0,7)+' / '+event.status;
+  if(event.op==='review'|| event.op==='pause') val.textContent=a.id.slice(0,7)+(event.status?' / '+event.status:'');
+  if(event.op==='compare') val.textContent='A × C / CPU '+tr('replay','重放');
+  row.append(key,val); el('trace').append(row)
+ }
+ const titles=tr(['Counter impulse','Free vibration','Reinforcing impulse'],['反向干预','自由振动','同向干预']);
+ el('branchlist').replaceChildren();el('legend').replaceChildren();
+ for(let i=0;i<3;i++){
+  const val=d.kicks[i], btn=document.createElement('button');
+  btn.className='branch';btn.style.setProperty('--c',colors[i]);btn.style.setProperty('--pale',pale[i]);
+  btn.innerHTML='<span class="tag">'+names[i]+'</span><div><div class="bname">'+titles[i]+'</div><div class="bsub">Δv '+(val>0?'+':'')+fmt(val)+' m/s</div></div><div class="value">'+fmt(d.peaks_mm[i])+' <span class="unit">mm</span></div>';
+  btn.onclick=()=>{focus=focus===i?-1:i;paint()};el('branchlist').append(btn);
+  const label=document.createElement('span');label.innerHTML='<i class="line" style="background:'+colors[i]+'"></i>'+names[i];el('legend').append(label);
+ }
+ const pick=names[d.selected];
+ if(pick)put('outcome',pick+' has the smaller sampled peak of the two kicks.',pick+' 的采样峰值更小，控制器选择了这条路径。');
+ else put('outcome','The two kicks tie at this sampling interval.','两种干预的采样峰值相同。');
+ put('explain','Peaks include the shared checkpoint. Select a branch to isolate it. B is the unforced control.','峰值统计从断点开始。点击单条路径可单独查看。B 为无干预对照。');
+ const items=[
+ [tr('Saved fields','无干预重启'),d.restart_equal?tr('Byte-identical','逐字节一致'):tr('Different','存在差异')],
+ [tr('Max. energy drift','最大离散能量相对漂移'),d.drift.toExponential(2)],
+ [tr('Step size','时间步长'),(d.dt*1e6).toFixed(4)+' µs'],
+ [tr('Sampling interval','采样间隔'),d.stride+tr(' steps',' 步')]];
+ el('proof').replaceChildren();
+ for(const [k,v] of items){const item=document.createElement('div');item.className='cell';item.innerHTML='<div class="eyebrow">'+k+'</div><strong>'+v+'</strong>';el('proof').append(item)}
+ put('methods','At the checkpoint the controller projects the mass-weighted velocity onto the initial mode. The two kicks subtract or add that component once. A CPU replay checks A and C. The complete displacement and half-step velocity samples of B are compared byte for byte with a separate uninterrupted run. Energy refers to the discrete leapfrog invariant within each branch.',
+ '控制器在断点把速度按质量投影到原始激励振型，A 和 C 分别减去或加上该分量一次。CPU 逐帧复核 A 和 C。B 的全场位移与半步速度样本和另一次连续运行逐字节比较。能量检查使用各分支内的离散守恒量。');
+ const sensor=tr({bend:'mean tip z',twist:'mean z along the outer tip edge',axial:'mean tip x'}[d.mode],
+ {bend:'自由端截面平均 z 位移',twist:'自由端最大 y 侧边的平均 z 位移',axial:'自由端截面平均 x 位移'}[d.mode]);
+ put('limits','The sensor measures '+sensor+'. Synthetic linear elasticity. Sampled peaks can miss extremes. The surface is quantized for display. No physical validation or training approval.',
+ '测点取'+sensor+'。这是线弹性合成算例，离散采样可能漏掉极值。表面数据仅为显示做了量化。结果未经实物验证，不用于训练。');
+ put('save','Save summary JSON','下载摘要 JSON');
+ put('licenseLabel','© 2026 Carxuan1 · GPL-3.0-only · License','© 2026 Carxuan1 · GPL-3.0-only · 许可全文');
+ put('terms','ForkFEM is provided without warranty. You may modify and redistribute it under version 3 of the GNU GPL. The full terms appear below.','ForkFEM 不提供担保。你可按 GNU GPL 第 3 版修改和再分发本程序。许可全文如下。');
+ put('foot','Local replay · Linear elasticity · Unvalidated model','离线回放 · 线弹性模型 · 未经实物验证');
+ el('mesh').setAttribute('aria-label',tr('Deformed beam surfaces','悬臂梁变形曲面'));
+ el('plot').setAttribute('aria-label',tr('Signed displacement history','有符号位移时程'));
+ el('slider').setAttribute('aria-label',tr('Simulation time','仿真时刻'));playLabel()
+}
+function ctx(id){
+ const c=el(id), r=c.getBoundingClientRect(), s=Math.min(3,window.devicePixelRatio||1);
+ const w=Math.round(r.width*s),h=Math.round(r.height*s);
+ if(c.width!==w||c.height!==h){c.width=w;c.height=h}
+ const g=c.getContext('2d');g.setTransform(s,0,0,s,0,0);g.clearRect(0,0,r.width,r.height);
+ return [g,r.width,r.height]
+}
+const at=(x,y,z)=>2*(x*ny+y)+z;
+const faces=[];
+for(let x=0;x<nx-1;x++){
+ for(let y=0;y<ny-1;y++)for(let z=0;z<2;z++)faces.push([at(x,y,z),at(x+1,y,z),at(x+1,y+1,z),at(x,y+1,z)]);
+ for(let y of [0,ny-1])faces.push([at(x,y,0),at(x+1,y,0),at(x+1,y,1),at(x,y,1)]);
+}
+for(let x of [0,nx-1])for(let y=0;y<ny-1;y++)faces.push([at(x,y,0),at(x,y+1,0),at(x,y+1,1),at(x,y,1)]);
+function mesh(){
+ const [g,w,h]=ctx('mesh'),sa=Math.sin(angle),ca=Math.cos(angle),st=Math.sin(tilt),ct=Math.cos(tilt);
+ function cam(x,y,z){return [ca*x-sa*y,-ct*z-st*(sa*x+ca*y),ct*(sa*x+ca*y)-st*z]}
+ function surface(b){
+  const points=[];
+  for(let i=0;i<nx;i++)for(let j=0;j<ny;j++)for(let k=0;k<2;k++){
+   const n=at(i,j,k),p=[L*(i/(nx-1)-.5),W*(j/(ny-1)-.5),H*(k-.5)];
+   for(let a=0;a<3;a++)if(b>=0)p[a]+=scale*channel(b,frame,n,a);
+   points.push(cam(...p))
+  }
+  return points
+ }
+ const layers=[surface(0),surface(1),surface(2)],base=surface(-1);
+ // Freeze camera bounds across time so movement is not confused with zoom.
+ let key=[w,h,angle,tilt].join(',');
+ if(mesh.key!==key){
+  const bounds=[Infinity,-Infinity,Infinity,-Infinity];
+  for(const pts of [base])for(const p of pts)extend(p);
+  function extend(p){bounds[0]=min(p[0],bounds[0]);bounds[1]=max(p[0],bounds[1]);bounds[2]=min(p[1],bounds[2]);bounds[3]=max(p[1],bounds[3])}
+  for(let b=0;b<3;b++)for(let t=0;t<frames;t+=2)for(let i=0;i<nx;i++)for(const j of [0,ny-1])for(let k=0;k<2;k++){
+    const n=at(i,j,k),p=[L*(i/(nx-1)-.5),W*(j/(ny-1)-.5),H*(k-.5)];
+    for(let a=0;a<3;a++)p[a]+=scale*channel(b,t,n,a);
+    extend(cam(...p))
+  }
+  mesh.key=key;mesh.bounds=bounds
+ }
+ const [x0,x1,y0,y1]=mesh.bounds;
+ const zoom=min((w-94)/(x1-x0),(h-26)/(y1-y0));
+ function xy(p){return [w/2-8+zoom*(p[0]-(x0+x1)*.5),h/2+zoom*(p[1]-(y0+y1)*.5)]}
+ function poly(p){g.beginPath();p.forEach((v,i)=>i?g.lineTo(...xy(v)):g.moveTo(...xy(v)));g.closePath()}
+ g.lineJoin='round';g.strokeStyle='#b9cbd033';g.lineWidth=.6;g.setLineDash([3,4]);
+ for(const y of [0,ny-1])for(const z of [0,1]){g.beginPath();g.moveTo(...xy(base[at(0,y,z)]));g.lineTo(...xy(base[at(nx-1,y,z)]));g.stroke()}
+ g.setLineDash([]);
+ const endIdx=at(nx-1,0,1);
+ const order=focus<0?(frame<=cut?[1]:[0,1,2].sort((a,b)=>layers[a][endIdx][1]-layers[b][endIdx][1])):[focus];
+ const labels=[];
+ for(let b of order){
+  const p=layers[b];const tiles=faces.map(face=>face.map(i=>p[i]));
+  const depth=t=>t.reduce((sum,v)=>sum+v[2],0);
+  tiles.sort((a,b)=>depth(b)-depth(a));
+  const color=bright[b];
+  for(const tile of tiles){
+   poly(tile);
+   g.fillStyle=['#173f3b','#273842','#482d22'][b];g.fill();
+   g.strokeStyle=color+(order.length===1?'d0':'c5');g.lineWidth=.9;g.stroke()
+  }
+  g.lineWidth=1.4;g.strokeStyle=color;
+  const front=ca*ct>0?0:ny-1;
+  for(const z of [0,1]){
+   g.beginPath();for(let i=0;i<nx;i++){const q=xy(p[at(i,front,z)]);i?g.lineTo(...q):g.moveTo(...q)}g.stroke()
+  }
+  const ends=[0,ny-1].flatMap(j=>[0,1].map(k=>xy(p[at(nx-1,j,k)])));labels.push({x:max(...ends.map(q=>q[0])),y:ends.reduce((s,q)=>s+q[1],0)/4,b});
+ }
+ if(frame>cut || focus>=0){
+  labels.sort((a,b)=>a.y-b.y);
+  let next=13;
+  for(let i=0;i<labels.length;i++){
+   const {x,y,b}=labels[i], ty=min(h-13-24*(labels.length-1-i),max(next,y-4)),tx=clamp(x+22,16,w-14);
+   g.strokeStyle=bright[b];g.beginPath();g.moveTo(x,y);g.lineTo(tx-8,ty);g.stroke();
+   g.font='bold 13px Consolas, monospace';g.fillStyle=bright[b];g.textAlign='center';g.fillText(names[b],tx,ty+5);next=ty+24
+  }
+ }
+ const triad=[['x',[1,0,0]],['y',[0,1,0]],['z',[0,0,1]]];g.font='11px Consolas';g.textAlign='center';
+ for(const [name,v] of triad){const p=cam(...v);g.strokeStyle='#b2c6cd99';g.fillStyle='#b2c6cd';g.lineWidth=1;g.beginPath();g.moveTo(33,h-29);g.lineTo(33+19*p[0],h-29+19*p[1]);g.stroke();g.fillText(name,33+27*p[0],h-26+27*p[1])}
+}
+function chart(){
+ const [g,w,h]=ctx('plot'), l=w>520?55:44, r=w-42, top=22, bottom=h-30;
+ const span=max(0.001,Math.ceil(max(...d.tip.flat().map(abs))*10)/10);
+ const X=i=>l+(r-l)*i/(frames-1),Y=x=>top+(bottom-top)*(span-x)/(2*span);
+ chart.loc=[l,r];
+ g.fillStyle='#eff3f0';g.fillRect(l,top,X(cut)-l,bottom-top);
+ g.font=(w>500?'12':'10')+'px Consolas, monospace';g.textAlign='right';
+ for(let k=-2;k<=2;k++){
+  const y=Y(k*span/2);
+  g.strokeStyle=k?'#e3e8e5':'#bac6c1';g.lineWidth=1;
+  g.beginPath();g.moveTo(l,y);g.lineTo(r,y);g.stroke();
+  g.fillStyle='#526467';g.fillText((k*span/2).toFixed(2),l-8,y+4)
+ }
+ g.textAlign='center';const n=w>540?8:4;
+ for(let i=0;i<=n;i++){const f=(frames-1)*i/n;g.fillText(time(f).toFixed(2),X(f),bottom+19)}
+ g.textAlign='right';g.fillText('ms',w-1,bottom+19);
+ g.lineWidth=1;g.setLineDash([4,3]);g.strokeStyle='#53776c';g.beginPath();g.moveTo(X(cut),top);g.lineTo(X(cut),bottom);g.stroke();g.setLineDash([]);
+ g.fillStyle='#35554a';g.textAlign='left';g.fillText(tr('Fork','断点')+' · '+fmt(time(cut))+' ms',X(cut),14);
+ const order=focus<0?[1,2,0]:[0,1,2].filter(b=>b!==focus).concat(focus);
+ for(let b of order){
+  const active=focus<0||focus===b;
+  g.strokeStyle=colors[b]+(active?'ff':'31');g.lineWidth=active?2.25:1.2;
+  if(b===1)g.setLineDash([5,3]);
+  g.beginPath();d.tip[b].forEach((v,i)=>i?g.lineTo(X(i),Y(v)):g.moveTo(X(i),Y(v)));g.stroke();g.setLineDash([])
+ }
+ g.strokeStyle='#152b32';g.lineWidth=1.2;g.beginPath();g.moveTo(X(frame),top);g.lineTo(X(frame),bottom);g.stroke();
+ for(const b of order){
+  if(focus>=0&&focus!==b)continue;
+  g.fillStyle=colors[b];g.strokeStyle='white';g.lineWidth=1.5;g.beginPath();g.arc(X(frame),Y(d.tip[b][frame]),4.6,0,2*Math.PI);g.fill();g.stroke()
+ }
+}
+function paint(){
+ el('slider').value=frame;el('time').textContent=fmt(time(frame))+' ms';
+ el('step').textContent=tr('Step ','第 ')+(frame*d.stride)+tr(' / ',' / ')+d.steps+tr('',' 步');
+ el('all').setAttribute('aria-pressed',focus<0);
+ [...el('branchlist').children].forEach((b,i)=>b.setAttribute('aria-pressed',focus===i));
+ mesh();chart()
+}
+function playLabel(){
+ el('play').setAttribute('aria-label',playing?tr('Pause','暂停'):tr('Play','播放'));
+ el('play').innerHTML='<svg viewBox="0 0 20 20" fill="currentColor"><path d="'+(playing?'M4 3H8V17H4Z M12 3H16V17H12Z':'M5 2L18 10L5 18Z')+'"/></svg>'
+}
+function seek(i){playing=false;playLabel();frame=clamp(Math.round(i),0,frames-1);paint()}
+function tick(t){
+ if(!playing)return;
+ if(t-last>50){frame++;last=t;if(frame>=frames-1){seek(frames-1);return}paint()}
+ animation=requestAnimationFrame(tick)
+}
+let animation;
+el('play').onclick=()=>{
+ cancelAnimationFrame(animation);playing=!playing;playLabel();
+ if(playing){if(frame>=frames-1)frame=0;last=performance.now();animation=requestAnimationFrame(tick)}
+};
+el('slider').max=frames-1;el('slider').oninput=e=>seek(+e.target.value);
+el('seek').onclick=()=>seek(cut);el('all').onclick=()=>{focus=-1;paint()};
+el('lang').onclick=()=>{zh=!zh;labels();paint()};
+el('reset').onclick=()=>{angle=-.25;tilt=.28;paint()};
+el('save').onclick=()=>{
+ const {surface,scale,shape,...summary}=d;
+ const blob=new Blob([JSON.stringify(summary,null,2)],{type:'application/json'});
+ const a=document.createElement('a');a.download='forkfem-'+d.mode+'.json';a.href=URL.createObjectURL(blob);
+ a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
+};
+let origin=null;
+el('mesh').onpointerdown=e=>{origin=[e.clientX,e.clientY,angle,tilt];e.currentTarget.setPointerCapture(e.pointerId)};
+el('mesh').onpointermove=e=>{if(!origin)return;angle=origin[2]+(e.clientX-origin[0])*.009;tilt=clamp(origin[3]+(e.clientY-origin[1])*.007,-1.3,1.3);mesh()};
+el('mesh').onlostpointercapture=()=>{origin=null};
+function pick(e){
+ const [l,r]=chart.loc;
+ seek((e.clientX-el('plot').getBoundingClientRect().left-l)/(r-l)*(frames-1))
+}
+el('plot').onpointerdown=e=>{e.currentTarget.setPointerCapture(e.pointerId);pick(e)};
+el('plot').onpointermove=e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))pick(e)};
+labels();paint();new ResizeObserver(paint).observe(el('space'));
+</script>
+</body>
+</html>

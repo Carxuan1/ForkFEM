@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "forkfem"
+version = "0.1.0"
+description = "A forkable 3D finite element laboratory for humans and AI agents"
+readme = "README.md"
+requires-python = ">=3.11"
+authors = [{name = "Carxuan1"}]
+license = "GPL-3.0-only"
+license-files = ["LICENSE", "NOTICE"]
+dependencies = ["numpy>=1.26,<3"]
+keywords = ["finite-elements", "cuda", "simulation", "agents", "computational-mechanics"]
+
+[project.scripts]
+forkfem = "forkfem.cli:main"
+
+[tool.setuptools]
+packages = ["forkfem"]
+
+[tool.setuptools.package-data]
+forkfem = ["*.cu", "*.html"]
+
+[tool.ruff]
+line-length = 100

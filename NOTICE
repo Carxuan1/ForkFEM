@@ -1,0 +1,15 @@
+ForkFEM · A 3D finite element platform for humans and AI agents
+Copyright (C) 2026 Carxuan1
+SPDX-License-Identifier: GPL-3.0-only
+
+ForkFEM is free software. You may redistribute it and modify it under
+the terms of the GNU General Public License, version 3 only, as published
+by the Free Software Foundation.
+
+ForkFEM is distributed without any warranty, including the implied
+warranties of merchantability and fitness for a particular purpose.
+See the accompanying LICENSE for the complete terms.
+
+The optional CUDA backend uses a separately installed NVIDIA driver and
+NVRTC. No NVIDIA library, driver, toolkit, AI model or model weights are
+included. Those components are governed by their respective terms.

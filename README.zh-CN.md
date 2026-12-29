@@ -1,12 +1,33 @@
 # ForkFEM
 
-**从一条曲线查回原始任务，在 CPU 或 GPU 上运行三维有限元仿真，让本地 Agent 参与结果复核。**
+**一次有限元计算跑到第 160 步，接下来有三种选择。ForkFEM 可以从同一断点分别续算，在网页里比较结果，再让本地 Qwen 帮你读懂差异。**
 
 [English](README.md) · [力学原理](docs/mechanics.md) · [Agent 接口](docs/agents.md) · [调度架构](docs/architecture.md) · [验证记录](docs/verification.md)
 
-![ForkFEM 悬臂梁三条分支与测点时程](docs/preview-zh.png)
+![ForkFEM Harness 的本机任务队列与已保存的三条分支](docs/harness-zh.png)
 
-作者 **Carxuan1**。下载仓库后双击 [docs/index.html](docs/index.html) 即可离线看回放。拖动模型旋转视角，点击分支单独显示，拖动时间轴比较同一时刻的位移。页面下方可以展开 Agent 操作记录、数值检查，也可以下载曲线。
+作者 **Carxuan1**。上图左侧是已运行的 CPU 示例队列，右侧是随包提供的 CUDA 算例记录。新建队列初始为空。下载仓库后也可直接双击 [docs/index.html](docs/index.html)，离线查看三维回放和操作记录。
+
+## 先打开 Harness
+
+在 Python 3.11 或更高版本的虚拟环境中，进入仓库根目录执行
+
+```bash
+python -m pip install .
+python -m forkfem harness --manage
+```
+
+打开 [本机工作台](http://127.0.0.1:8789/#zh)。可以先拖动时间轴、导出 CSV，或点「本地 Qwen 分析」查看请求。无需显卡和模型。去掉 `--manage` 后队列只读。
+
+要用自己的数据，点「新建任务」再「加入队列」。在同一目录的第二个终端执行 `python -m forkfem worker --limit 1`。完成后从父任务创建分支，比较相同采样区间的两次续算。网页不会自动启动求解。
+
+如果本机已配置 Ollama 和 [Qwen3.5 9B](https://ollama.com/library/qwen3.5:9b)，停止原网页服务后执行
+
+```bash
+python -m forkfem harness --manage --qwen
+```
+
+先预览，再点「发送给本机 Qwen」。仅传入固定指令和筛选过的指标。模型没有队列控制权。也可以在终端运行 `python -m forkfem qwen --lang zh` 预览请求，加 `--send` 才会调用本机模型。详见[中文操作指南](docs/harness.md#中文操作指南)与 [Python 示例](examples/local_qwen.py)。
 
 ## 做仿真时的三个问题
 
@@ -14,12 +35,11 @@
 - **网格细了，哪些计算可以复用？** CUDA 求解器在采样之间把状态保存在显存里。从同一断点试不同动作时，分支前的计算可以共用。NumPy 后端可独立重放分支。
 - **数据不能出内网，Agent 能做什么？** MCP 通过标准输入输出通信，默认提供 5 个只读工具。改动队列和执行计算分别授权。数据需要留在本地时，客户端和模型也应采用本地部署。演示使用规则控制器，未内置模型。
 
-## 先跑一次
+## 生成自己的三维回放
 
-在项目根目录使用 Python 3.11 或更新版本，建议先激活独立虚拟环境。
+![悬臂梁三条分支与测点时程](docs/preview-zh.png)
 
 ```bash
-python -m pip install .
 python -m forkfem demo
 ```
 
@@ -65,7 +85,7 @@ B 用来检查重启。我们另外从零连续计算一次。两种运行在共
 
 - **求解**　规则网格上的三维八节点实体，八点全积分，集中质量，显式交错时间积分。支持弯曲、扭转及轴向激励。
 - **设备**　双精度 NumPy 参考实现和原生 CUDA C++ 内核。GPU 在采样之间保留工作状态。
-- **调度**　SQLite 持久队列、本机进程锁、优先级和等待加权、CPU 工作槽、单 GPU 互斥、请求去重、中断恢复。
+- **调度**　SQLite 持久队列、本机进程锁、优先级和等待加权、CPU 工作槽、单 GPU 互斥、请求去重、识别中断。已保存且通过数值检查的断点可派生新任务。
 - **复核**　断点来源、文件摘要、约束、端点独立能量积分、采样几何检查和 CPU 重放。
 - **边界**　仅覆盖单机、单用户、单块一端固支的长方体，以及各向同性小应变线弹性。尚未覆盖任意几何、接触、损伤、分布式求解或实物标定。没有宣称 GPU 加速倍数。
 

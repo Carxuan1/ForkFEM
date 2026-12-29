@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ForkFEM · Harness</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/harness.css">
+<script src="/harness.js" defer></script>
+</head>
+<body>
+<header><div class="wrap top">
+  <div class="brand">
+    <svg viewBox="0 0 34 34" width="35" height="35" fill="none" aria-hidden="true">
+      <rect width="34" height="34" rx="9" fill="#2156d7"/>
+      <path d="M9 26V9h16M9 18h9l6 6" stroke="white" stroke-width="2.6" stroke-linejoin="round"/>
+      <circle cx="25" cy="9" r="2.5" fill="white"/><circle cx="24" cy="24" r="2.5" fill="#7ff2ce"/>
+    </svg>ForkFEM <span>Harness</span>
+  </div>
+  <div class="tools">
+    <span id="online" role="status"></span>
+    <button type="button" id="help" data-t="使用说明|Guide"></button>
+    <button type="button" id="lang"></button>
+  </div>
+</div></header>
+<main class="wrap">
+  <div class="heading">
+    <div><h1 data-t="仿真实验室|Simulation lab"></h1><div class="sub" id="policy"></div></div>
+    <div class="tools"><button id="sample" data-t="分支示例|Sample branches"></button>
+      <button class="primary" id="new" data-t="＋ 新建任务|＋ New job"></button></div>
+  </div>
+  <div class="warn" id="error" role="alert" hidden></div>
+  <div id="layout">
+    <aside class="panel">
+      <div class="row"><h2 data-t="任务队列|Job queue"></h2><button class="link" id="refresh" data-t="刷新|Refresh"></button></div>
+      <div id="counts"></div>
+      <div class="filters">
+        <input id="search" type="search" maxlength="80" aria-label="Search jobs" autocomplete="off">
+        <select id="state" aria-label="Filter by status"></select>
+      </div>
+      <div id="jobs"></div>
+      <div id="pages" class="row" hidden><button id="prev" aria-label="Previous page">←</button><span id="page"></span><button id="next" aria-label="Next page">→</button></div>
+      <div id="worker"></div>
+    </aside>
+    <section id="workspace" class="panel" aria-label="Job details"></section>
+  </div>
+  <footer class="row"><span id="credit"></span><span data-t="数值检查不能替代实物验证。|Numerical checks do not establish physical validity."></span></footer>
+</main>
+<dialog id="dialog" aria-labelledby="dialogTitle">
+  <div class="row"><h2 id="dialogTitle"></h2><button id="close" class="icon" aria-label="Close">×</button></div>
+  <div id="dialogBody"></div>
+  <div class="warn" id="dialogError" role="alert" hidden></div>
+</dialog>
+</body>
+</html>

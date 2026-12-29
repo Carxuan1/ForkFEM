@@ -29,6 +29,15 @@ python -m forkfem demo --backend cuda
 
 On Windows, set `CUDA_PATH` to a matching toolkit if NVRTC is not detected. On Linux, the loader needs `libcuda.so.1` and a compatible NVRTC shared library. GPU acceleration is explicit. The code uses runtime compilation. No driver, toolkit binary or proprietary solver is distributed.
 
+## Dashboard and model checks without a simulation
+
+```bash
+python -m unittest discover -s tests -p test_harness.py -v
+python -m forkfem qwen
+```
+
+These checks use an isolated queue, the public recording and a loopback HTTP stub. They check page assets, request boundaries, queue permissions, payload filtering and failure behavior without launching a solver or loading a model. A stub confirms the protocol only. To evaluate a local model separately, follow the [Harness guide](harness.md) and compare its statements with the supplied measurements.
+
 ## Why more than a CPU/GPU comparison?
 
 | Check | Failure it can reveal |

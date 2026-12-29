@@ -5,6 +5,7 @@ type: software
 authors:
   - name: "Carxuan1"
 version: "0.1.0"
+repository-code: "https://github.com/Carxuan1/ForkFEM"
 license: GPL-3.0-only
 abstract: "A local 3D finite element platform with forkable checkpoints, CPU and CUDA backends, and explicit agent permissions."
 keywords:

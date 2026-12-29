@@ -1,12 +1,33 @@
 # ForkFEM
 
-**Track a simulation back to its inputs, run a 3D finite element model on CPU or CUDA, and let a local agent compare the results.**
+**Pause a 3D finite element simulation, fork the same checkpoint and compare the outcomes. Track the queue in a browser and ask a local Qwen model to explain the measurements.**
 
 [简体中文](README.zh-CN.md) · [Mechanics](docs/mechanics.md) · [Agent tools](docs/agents.md) · [Architecture](docs/architecture.md) · [Tests](docs/verification.md)
 
-![A three-dimensional cantilever in three recorded branches with their signed tip-displacement histories.](docs/preview.png)
+![ForkFEM Harness with a local job queue and three recorded branches](docs/harness.png)
 
-*Made by **Carxuan1**. The image shows a recorded calculation. Download this repository and open [docs/index.html](docs/index.html) locally to rotate the beam, scrub through time, read the action log or download the curves. The replay runs offline.*
+By **Carxuan1**. The screenshot shows a populated CPU demo queue alongside the bundled CUDA recording. A new queue starts empty. To explore the 3D replay offline, download this repository and open [docs/index.html](docs/index.html) locally.
+
+## Open Harness
+
+From the checkout in a Python 3.11+ virtual environment, run
+
+```bash
+python -m pip install .
+python -m forkfem harness --manage
+```
+
+Open the [local dashboard](http://127.0.0.1:8789/#en). Explore the included time series, export CSV or preview a Qwen request without a GPU or model. Omit `--manage` for a read-only queue.
+
+To try your own job, choose **New job** and **Add to queue**. In another terminal in the same directory, run `python -m forkfem worker --limit 1`. Then open the completed job, fork it twice and compare the completed branches on the same sample grid. The dashboard never starts a worker.
+
+If Ollama and [Qwen3.5 9B](https://ollama.com/library/qwen3.5:9b) are installed locally, stop the first dashboard and run
+
+```bash
+python -m forkfem harness --manage --qwen
+```
+
+Choose **Local Qwen**, review the measurements and click **Send to local Qwen**. The model receives only fixed instructions and selected metrics. It has no queue access. For a terminal preview run `python -m forkfem qwen`. Add `--send` to contact Ollama. See the [Harness guide](docs/harness.md) and [Python example](examples/local_qwen.py).
 
 ## Three questions behind ForkFEM
 
@@ -14,12 +35,11 @@
 - **What needs to be computed again?** The CUDA backend keeps state on the device between samples. Branches reuse the same checkpoint until their actions diverge. The NumPy backend can independently replay saved segments.
 - **What can an agent inspect locally?** The MCP server uses standard input and output. It starts with five read-only tools. Queue changes and execution require separate permissions. Choose a local client and model if your data must stay on your machine. The demo uses a deterministic controller and includes no model.
 
-## Try it
+## Generate your own 3D replay
 
-Run these commands in a checkout using an active Python 3.11+ virtual environment.
+![A three-dimensional cantilever in three recorded branches with their signed tip-displacement histories.](docs/preview.png)
 
 ```bash
-python -m pip install .
 python -m forkfem demo
 ```
 
@@ -81,7 +101,7 @@ The agent defaults to read-only access. Enable execution only in a dedicated, tr
 
 - A full-integration, eight-node brick for small-strain isotropic elasticity on uniform grids. Lumped mass and an explicit staggered update. Bending, torsional and axial excitations.
 - An FP64 NumPy reference and a CUDA C++ kernel compiled through NVRTC. The GPU keeps the working state resident between samples.
-- A local transactional job queue with priority aging, process locks, bounded foreground workers, request deduplication and explicit interruption recovery.
+- A transactional local queue with priority aging, process locks, bounded workers, request deduplication and orphan detection. Continue from a verified checkpoint by forking a new job.
 - Versioned state files, parent receipts, independent energy quadrature, constraint checks, sampled geometric diagnostics and optional CPU replay.
 - A portable HTML replay plus command-line, Python, JSON Lines and MCP entry points.
 

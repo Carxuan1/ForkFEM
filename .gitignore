@@ -11,6 +11,12 @@ dist/
 .DS_Store
 .forkfem/
 runs/
+trial/
+*.npy
+*.owner
+record.json
+actions.jsonl
+summary.json
 *.sqlite*
 *.npz
 *.log

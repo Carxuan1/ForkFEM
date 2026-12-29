@@ -1,8 +1,8 @@
 # How the platform fits together
 
 ```text
-Python Lab     JSON Lines     MCP stdio
-     │              └── Tools ───┘
+Python Lab     JSON Lines     MCP stdio     Harness UI
+     │              └── Tools ───┴──────────────┘
      └───────────┬─────┘
                  ▼
         plan / submit / fork ──────────────┐
@@ -56,6 +56,12 @@ After an abnormal exit, `python -m forkfem recover --root trial` checks OS lock 
 Each `<job>/states.npy` has shape `[samples, 2, nodes, 3]` in native FP64. The two arrays are displacement and incoming half velocity. Node order is x, y, z with z fastest. `record.json` stores the exact model, boundaries implied by the solver version, parent receipt, sampling steps, source fingerprint, device information, status, metrics and state digest. The job database holds the digest of that JSON record. A source mismatch refuses replay. Retain the checkout and runtime environment used to produce the job.
 
 The hash covers the numerical, record and scheduling modules. It is not a signature, snapshot of the whole environment or defense against malicious alteration of both database and files. `review` verifies records and recomputes diagnostics. `replay` additionally reconstructs one segment on CPU and compares every saved displacement and half velocity. Numerical eligibility does not imply physical validity.
+
+## Decision 004 · Separate the dashboard, worker and model
+
+The [local Harness](harness.md) reads the same SQLite queue as the CLI. Its management mode uses the operator's selected backend and the same bounded tool calls. A worker runs in another terminal. HTTP never exposes execution, replay, arbitrary paths or custom commands. The server binds to IPv4 loopback, validates the Host and browser Origin, and serves three fixed assets. Local processes belong to the trust boundary.
+
+The recorded chart is a projection of the bundled demonstration, separate from live jobs. Review of a local job starts from the original state files and rechecks the parent chain. The optional model sees a fixed summary. The dashboard compares a digest of the exact outgoing request with the preview before sending. This protects against stale measurements. It is not authentication. The model has no execution tools.
 
 ## Extension contract
 

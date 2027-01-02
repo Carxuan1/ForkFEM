@@ -2,7 +2,7 @@
 
 **Pause a 3D finite element simulation, fork the same checkpoint and compare the outcomes. Track the queue in a browser and ask a local Qwen model to explain the measurements.**
 
-[简体中文](README.zh-CN.md) · [Mechanics](docs/mechanics.md) · [Agent tools](docs/agents.md) · [Architecture](docs/architecture.md) · [Tests](docs/verification.md)
+[简体中文](README.zh-CN.md) · [Ball impact](docs/impact.md) · [Operators](docs/operators.md) · [Mechanics](docs/mechanics.md) · [Agent tools](docs/agents.md) · [Architecture](docs/architecture.md) · [Tests](docs/verification.md)
 
 ![ForkFEM Harness with a local job queue and three recorded branches](docs/harness.png)
 
@@ -28,6 +28,12 @@ python -m forkfem harness --manage --qwen
 ```
 
 Choose **Local Qwen**, review the measurements and click **Send to local Qwen**. The model receives only fixed instructions and selected metrics. It has no queue access. For a terminal preview run `python -m forkfem qwen`. Add `--send` to contact Ollama. See the [Harness guide](docs/harness.md) and [Python example](examples/local_qwen.py).
+
+## Drop a rigid sphere onto a metal plate
+
+After installation, run `python -m forkfem impact` in the same working directory. Open the printed folder's `plot.svg` or choose **Ball impact** in Harness. Inspect force, center displacement, rebound and energy. Export the SI histories or preview a local Qwen analysis. The default case runs on CPU and needs no worker.
+
+The [bilingual guide](docs/impact.md) covers height or speed input, mesh sensitivity, time refinement, a 100-case manifest and optional CUDA comparisons. See the [operator index](docs/operators.md) for reusable Hex8, material frame, elasticity, assembly, contact and balance functions. The example uses synthetic inputs and has no experimental validation.
 
 ## Three questions behind ForkFEM
 
@@ -105,7 +111,7 @@ The agent defaults to read-only access. Enable execution only in a dedicated, tr
 - Versioned state files, parent receipts, independent energy quadrature, constraint checks, sampled geometric diagnostics and optional CPU replay.
 - A portable HTML replay plus command-line, Python, JSON Lines and MCP entry points.
 
-Current limits include a single user, one CUDA device, one rectangular body clamped at one end, a prescribed velocity profile and linear material behavior. There is no contact, damage, arbitrary CAD import, distributed solver or unattended service. No performance claim is made. See [numerical scope](docs/mechanics.md) before interpreting results.
+The forkable queue supports a [cantilever](docs/mechanics.md) with prescribed initial motion. The separate [impact example](docs/impact.md) supports central frictionless normal contact on a four-edge-clamped plate. Both use small-strain elasticity. Current limits include a single user, one CUDA device, no arbitrary CAD import, damage, distributed solver or unattended service.
 
 ## Validate or extend
 

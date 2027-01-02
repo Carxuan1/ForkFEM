@@ -19,7 +19,7 @@ def parse(argv):
     p = argparse.ArgumentParser(prog="forkfem", description="Local, forkable Hex8 experiments")
     p.add_argument("--version", action="version", version=__version__)
     sub = p.add_subparsers(dest="cmd", required=True)
-    for name in ("demo", "call", "worker", "agent", "tools", "recover", "harness", "qwen"):
+    for name in ("demo", "impact", "call", "worker", "agent", "tools", "recover", "harness", "qwen"):
         t = sub.add_parser(name)
         if name not in ("recover", "qwen"):
             t.add_argument("--backend", choices=("cpu", "cuda"), default="cpu")
@@ -30,6 +30,21 @@ def parse(argv):
             )
         else:
             t.add_argument("--root", type=Path, default=Path(".forkfem"))
+        if name == "impact":
+            from .impact import Impact
+
+            t.description = "One clamped plate impact from first touch. SI units."
+            t.add_argument("--mass-kg", type=float, default=Impact.mass_kg)
+            t.add_argument("--radius-m", type=float, default=Impact.radius_m)
+            launch = t.add_mutually_exclusive_group()
+            launch.add_argument("--speed-m-s", type=float, default=Impact.speed_m_s,
+                                help="positive incident speed")
+            launch.add_argument("--height-m", type=float, help="equivalent drop height")
+            t.add_argument("--thickness-m", type=float, default=Impact.size_m[2])
+            t.add_argument("--cells", type=int, nargs=3, default=Impact.cells,
+                           metavar=("X", "Y", "Z"))
+            t.add_argument("--duration-s", type=float, default=Impact.duration_s)
+            t.add_argument("--stride", type=int, help="steps between saved samples")
         if name in ("harness", "qwen"):
             t.add_argument("--model", choices=qwen.MODELS, default=qwen.DEFAULT_MODEL)
             t.add_argument("--ollama-port", type=int, default=11434, help="Ollama on 127.0.0.1")
@@ -39,6 +54,7 @@ def parse(argv):
             t.add_argument("--qwen", action="store_true", help="Allow explicit local analysis")
         if name == "qwen":
             t.add_argument("--lang", choices=("en", "zh"), default="en")
+            t.add_argument("--impact", metavar="ID", help="review one impact report")
             t.add_argument("--send", action="store_true", help="Call local Ollama after preview")
             t.add_argument("ids", nargs="*", help="Zero for sample, one record or two sibling IDs")
         if name in ("call", "agent", "tools"):
@@ -59,6 +75,15 @@ def parse(argv):
 
 
 def run(a):
+    if a.cmd == "impact":
+        from .impact import Impact
+        from .impact_report import run_impact
+
+        inputs = dict(mass_kg=a.mass_kg, radius_m=a.radius_m, cells=a.cells,
+                      size_m=(*Impact.size_m[:2], a.thickness_m), duration_s=a.duration_s)
+        case = (Impact.from_height(a.height_m, **inputs) if a.height_m is not None
+                else Impact(speed_m_s=a.speed_m_s, **inputs))
+        return run_impact(case, root=a.root, backend=a.backend, stride=a.stride)
     if a.cmd == "demo":
         unique = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ_") + uuid4().hex[:8]
         return demo(a.out or Path("runs") / unique, a.backend, a.mode)
@@ -68,7 +93,15 @@ def run(a):
 
         return start_harness(lab, a)
     if a.cmd == "qwen":
-        body = qwen.request_body(qwen.summary(lab, a.ids), a.model, a.lang)
+        if a.impact is not None:
+            from .harness import impact_record
+
+            if a.ids:
+                raise ValueError("choose an impact report or beam jobs")
+            data = qwen.impact_summary(impact_record(lab.root, a.impact))
+        else:
+            data = qwen.summary(lab, a.ids)
+        body = qwen.request_body(data, a.model, a.lang)
         if not a.send:
             return {"preview": body, "sent": False}
         return {"model": a.model, "text": qwen.ask(body, a.ollama_port), "sent": True}

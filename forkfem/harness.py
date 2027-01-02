@@ -2,17 +2,20 @@
 
 from __future__ import annotations
 
+from dataclasses import asdict, fields
 import hashlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import math
 from pathlib import Path
 import sqlite3
 from threading import Lock
 
 from . import __version__, qwen
 from .agent import Tools, decode
-from .model import Mesh, Model, integer
-from .queue import encode, job_id
+from .impact import Impact, summarize
+from .model import Mesh, Model, integer, real
+from .queue import backend_name, encode, job_id
 
 ASSETS = {
     "/": ("harness.html", "text/html"),
@@ -24,6 +27,10 @@ STATES = (
     "COMPLETED", "REJECTED", "FAILED", "CANCELLED", "INTERRUPTED",
 )
 PAGE = 25
+IMPACT_COLUMNS = (
+    "time_s", "force_n", "center_m", "ball_m", "ball_m_s", "overlap_m", "plate_kinetic_j",
+    "ball_kinetic_j", "strain_j", "contact_j", "total_j", "support_n", "momentum_kg_m_s",
+)
 
 
 def _fields(data, *names):
@@ -87,6 +94,70 @@ def _curve(lab, uid):
     }
 
 
+def _impact_path(root, uid):
+    path = root / "impacts" / job_id(uid) / "impact.json"
+    if path.resolve() != path or not path.is_file() or path.stat().st_size > 2 << 20:
+        raise ValueError("invalid impact record path or size")
+    return path
+
+
+def _impacts(root):
+    directory = root / "impacts"
+    if directory.resolve() != directory or not directory.is_dir():
+        return []
+    rows = []
+    for entry in directory.iterdir():
+        try:
+            path = _impact_path(root, entry.name)
+            rows.append((path.stat().st_mtime, entry.name))
+        except (OSError, RuntimeError, ValueError):
+            continue
+    return [{"id": uid, "modified": stamp} for stamp, uid in sorted(rows, reverse=True)]
+
+
+def impact_record(root, uid):
+    """Check selected values against the samples of an unsealed report. No solve."""
+    path = _impact_path(Path(root).resolve(), uid)
+    report = decode(path.read_text("utf8"))
+    if not isinstance(report, dict) or report.get("schema") != "forkfem.impact.v1":
+        raise ValueError("unknown impact schema")
+    _fields(report["model"], *(field.name for field in fields(Impact)))
+    case = Impact(**report["model"])
+    steps = integer(report["steps"], 1, 20_000, "steps")
+    stride = integer(report["stride"], 1, steps, "stride")
+    dt = real(report["dt_s"], 0, 1, "dt_s")
+    history = report["history"]
+    _fields(history, *IMPACT_COLUMNS)
+    t = history["time_s"]
+    if not isinstance(t, list) or len(t) != math.ceil(steps / stride) + 1 or len(t) > 2001:
+        raise ValueError("invalid sample count")
+    for key, column in history.items():
+        if not isinstance(column, list) or len(column) != len(t):
+            raise ValueError("unaligned impact columns")
+        for value in column:
+            real(value, -1e100, 1e100, key)
+    if (
+        not math.isclose(steps * dt, case.duration_s)
+        or any(not math.isclose(time, min(i * stride, steps) * dt) for i, time in enumerate(t))
+        or min(history["force_n"]) < 0
+        or history["total_j"][0] <= 0
+        or not history["momentum_kg_m_s"][0]
+    ):
+        raise ValueError("invalid impact time, force or initial state")
+    summary = summarize(history)
+    saved = report["summary"]
+    if not isinstance(saved, dict) or any(
+        key not in saved or type(saved[key]) is not type(value) or saved[key] != value
+        for key, value in summary.items()
+    ):
+        raise ValueError("impact summary disagrees with its samples")
+    return {
+        "id": uid, "model": asdict(case), "backend": backend_name(report["backend"]),
+        "steps": steps, "stride": stride, "dt_s": dt, "summary": summary,
+        "history": {key: history[key] for key in IMPACT_COLUMNS},
+    }
+
+
 class Dashboard:
     def __init__(self, lab, *, backend="cpu", manage=False, model=None, ollama_port=11434):
         self.lab = lab
@@ -124,6 +195,12 @@ class Dashboard:
         if op in ("preview", "analyze"):
             return self._comment(op, args)
         with self.review_lock:
+            if op == "impacts":
+                _fields(args)
+                return _impacts(self.lab.root)
+            if op == "impact":
+                _fields(args, "id")
+                return impact_record(self.lab.root, args["id"])
             if op == "fork":
                 return self.tools.call(op, args)
             if op == "curve":
@@ -139,9 +216,13 @@ class Dashboard:
         send = op == "analyze"
         if send and self.model is None:
             raise ValueError("start Harness with --qwen to enable local inference")
-        _fields(args, "ids", "lang", *(["digest"] if send else []))
+        impact = "impact_id" in args
+        _fields(args, "impact_id" if impact else "ids", "lang", *(["digest"] if send else []))
         with self.review_lock:
-            data = qwen.summary(self.lab, args["ids"])
+            if impact:
+                data = qwen.impact_summary(impact_record(self.lab.root, args["impact_id"]))
+            else:
+                data = qwen.summary(self.lab, args["ids"])
         body = qwen.request_body(data, self.model or qwen.DEFAULT_MODEL, args["lang"])
         digest = hashlib.sha256(encode(body).encode()).hexdigest()
         if not send:

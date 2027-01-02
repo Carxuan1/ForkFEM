@@ -2,7 +2,7 @@
 
 **一次有限元计算跑到第 160 步，接下来有三种选择。ForkFEM 可以从同一断点分别续算，在网页里比较结果，再让本地 Qwen 帮你读懂差异。**
 
-[English](README.md) · [力学原理](docs/mechanics.md) · [Agent 接口](docs/agents.md) · [调度架构](docs/architecture.md) · [验证记录](docs/verification.md)
+[English](README.md) · [金属板落球冲击](docs/impact.zh-CN.md) · [通用算子](docs/operators.md) · [力学原理](docs/mechanics.md) · [Agent 接口](docs/agents.md) · [调度架构](docs/architecture.md) · [验证记录](docs/verification.md)
 
 ![ForkFEM Harness 的本机任务队列与已保存的三条分支](docs/harness-zh.png)
 
@@ -28,6 +28,12 @@ python -m forkfem harness --manage --qwen
 ```
 
 先预览，再点「发送给本机 Qwen」。仅传入固定指令和筛选过的指标。模型没有队列控制权。也可以在终端运行 `python -m forkfem qwen --lang zh` 预览请求，加 `--send` 才会调用本机模型。详见[中文操作指南](docs/harness.md#中文操作指南)与 [Python 示例](examples/local_qwen.py)。
+
+## 金属板落球冲击
+
+安装后在同一目录运行 `python -m forkfem impact`。打开输出目录中的 `plot.svg`，或在 Harness 点「落球冲击」，可查看接触力、板中心位移、球的回弹与能量变化，导出 SI 制时程或预览本机 Qwen 分析。默认用 CPU 前台计算，无需启动队列工作进程。
+
+[中文案例指南](docs/impact.zh-CN.md)给出初速与落高输入、网格敏感性、步长细化、100 工况清单和可选 CUDA 对照。[算子索引](docs/operators.md)列出可复用的 Hex8、材料坐标、弹性、内力装配、接触及守恒检查入口。案例采用合成输入，未经实验验证。
 
 ## 做仿真时的三个问题
 
@@ -87,7 +93,7 @@ B 用来检查重启。我们另外从零连续计算一次。两种运行在共
 - **设备**　双精度 NumPy 参考实现和原生 CUDA C++ 内核。GPU 在采样之间保留工作状态。
 - **调度**　SQLite 持久队列、本机进程锁、优先级和等待加权、CPU 工作槽、单 GPU 互斥、请求去重、识别中断。已保存且通过数值检查的断点可派生新任务。
 - **复核**　断点来源、文件摘要、约束、端点独立能量积分、采样几何检查和 CPU 重放。
-- **边界**　仅覆盖单机、单用户、单块一端固支的长方体，以及各向同性小应变线弹性。尚未覆盖任意几何、接触、损伤、分布式求解或实物标定。没有宣称 GPU 加速倍数。
+- **边界**　断点分支队列支持悬臂梁。独立落球案例支持四边固支板的中心无摩擦法向接触。两者均使用小应变线弹性，面向单机、单用户，尚未覆盖任意几何、损伤、分布式求解或实物标定。
 
 ## 参与和引用
 

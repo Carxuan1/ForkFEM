@@ -34,6 +34,10 @@ A held job can return to the queue. A running job may pause at the next sample. 
 | `--model qwen3.5:4b` | Select an installed local model in the allowed Qwen3.5 list |
 | `--ollama-port 11434` | Set the local inference port. The host stays fixed at 127.0.0.1. |
 
+## Inspect an impact report
+
+Run `python -m forkfem impact --root trial` separately, then select **Ball impact**. The report picker lists completed local reports, newest first. Switch quantities, export all columns or preview a local model request. Use `python -m forkfem qwen --root trial --impact REPORT_ID` to preview from the terminal. The [impact guide](impact.md) covers the physical assumptions and optional analysis. These reports cannot be forked.
+
 ## Inspect the model request
 
 Install [Ollama](https://ollama.com/) separately and make a [Qwen3.5 model](https://ollama.com/library/qwen3.5:9b) available on that computer. If downloads are allowed, `ollama pull qwen3.5:9b` fetches the optional weights. Confirm the model name with `ollama list`. In an offline environment, provision the model in advance. No weights are part of this repository.
@@ -70,5 +74,7 @@ python -m forkfem harness --root trial --manage --qwen
 4. 排队任务可以暂挂、放回或取消。运行中的任务可申请在下一次采样时暂停。暂停后可创建速度增量为零的分支继续计算。崩溃后的 `recover` 只标记中断。若要管理 CUDA 队列，网页和工作进程都需要加 `--backend cuda`。
 5. 在本机独立配置 [Ollama](https://ollama.com/) 与 [Qwen3.5 9B](https://ollama.com/library/qwen3.5:9b)，用 `ollama list` 确认模型。联网且允许下载时可运行 `ollama pull qwen3.5:9b`。离线机器需提前准备权重。已安装较小模型时可以加 `--model qwen3.5:4b` 等参数。页面先显示实际请求，点「发送给本机 Qwen」才会调用本机服务。模型只能解读指标，不能执行指令。
 6. 命令行也可以直接试用。运行 `python -m forkfem qwen --lang zh` 预览已有算例，加 `--send` 调用本机模型。附加 `--root trial` 和一个完整任务编号可解读单次结果，两个同源分支编号可对比。模型里的 A、B 分别按输入顺序编号。
+
+单独运行 `python -m forkfem impact --root trial`，再点「落球冲击」读取新报告。可切换曲线、导出 CSV、预览模型请求。终端预览用 `python -m forkfem qwen --root trial --impact REPORT_ID --lang zh`。报告不支持断点派生。详见[落球案例指南](impact.zh-CN.md)。
 
 请在可信的单用户电脑上运行，不要将此端口转发到局域网或公网。确认本机推理服务只使用本地模型，并检查日志策略。ForkFEM 不会代替你调度 Ollama。显存有限时请让 GPU 求解和推理错峰进行。

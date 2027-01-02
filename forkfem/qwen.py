@@ -6,6 +6,7 @@ from http.client import HTTPConnection, HTTPException
 import json
 from pathlib import Path
 
+from .model import real
 from .queue import encode, job_id
 
 MODELS = tuple(f"qwen3.5:{size}b" for size in ("0.8", "2", "4", "9", "27"))
@@ -88,6 +89,27 @@ def summary(lab, ids=()):
     return result
 
 
+def impact_summary(record):
+    """Fixed measurements only, for a local impact record read by Harness."""
+    series, summary = record["history"], record["summary"]
+    if not isinstance(summary, dict) or type(summary.get("separated")) is not bool:
+        raise ValueError("invalid impact summary")
+    keys = (
+        "peak_force_n", "peak_center_m", "final_ball_m_s",
+        "max_relative_energy_drift", "max_relative_momentum_error",
+    )
+    selected = {key: real(summary[key], -1e100, 1e100, key) for key in keys}
+    if summary["separated"]:
+        selected["first_separation_s"] = real(summary["first_separation_s"], 0, 1, "time")
+    return {
+        "origin": "sampled ball impact report",
+        "physics": "UNVALIDATED", "training_eligible": False,
+        "samples": len(series["time_s"]), "start_s": 0,
+        "last_s": real(series["time_s"][-1], 0, 1e100, "last_s"),
+        "separated": summary["separated"], **selected,
+    }
+
+
 def request_body(measurements, model=DEFAULT_MODEL, lang="en"):
     if model not in MODELS or lang not in ("en", "zh"):
         raise ValueError("unsupported model or language")
@@ -99,6 +121,15 @@ def request_body(measurements, model=DEFAULT_MODEL, lang="en"):
         "suggest one further check. Sampling may miss extrema. Never infer speedup, "
         "physical validity, safety or training eligibility. Do not issue commands."
     )
+    if isinstance(measurements, dict) and measurements.get("origin") == "sampled ball impact report":
+        instruction = (
+            f"Reply in {language} in three short paragraphs. Use only these sampled measurements. "
+            "State the time window, peak force (N), peak absolute plate centre displacement (m), "
+            "whether separation was observed and the final ball velocity (positive upward). "
+            "Explain the reported energy and momentum errors and suggest one further check. "
+            "Sampling can miss extrema. This local report is unsealed. Do not infer physical "
+            "validity, safety, training eligibility or speedup. Do not issue commands."
+        )
     return {
         "model": model,
         "stream": False,

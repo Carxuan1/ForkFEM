@@ -81,7 +81,11 @@ function guide() {
       "Select a completed or paused job. Fork it twice with different velocity increments on the same sample grid. Compare after both finish. The original remains unchanged.")),
     el("h3",t("4　本地 Qwen","4   Local Qwen")),
     el("p",t("已有示例可直接预览请求。模型和 Ollama 需自行部署，点击发送后才调用本机服务。请先确认推理资源可用，并且 Ollama 只使用本地模型。",
-      "Preview the request on the bundled recording. Install Ollama and a local model separately. Check resources and local-only operation before sending."))
+      "Preview the request on the bundled recording. Install Ollama and a local model separately. Check resources and local-only operation before sending.")),
+    el("h3",t("5　落球冲击","5   Ball impact")),
+    el("p",t("在另一终端单独运行案例，再点击「落球冲击」查看时程。两个命令使用同一 --root 目录。冲击报告只读，不支持分支。",
+      "Run the example in another terminal, then choose Ball impact to inspect the history. Use the same --root directory. Impact reports are read-only and cannot be forked.")),
+    el("pre","python -m forkfem impact")
   );
 }
 function workerCommand() {
@@ -146,9 +150,12 @@ function badgeRow(label,more) {
 function csv(steps, curves) {
   const rows = [["step",...curves.map((c,i)=>"ABC"[i]+"_tip_mm")].join(",")];
   steps.forEach((s,i)=>rows.push([s,...curves.map(c=>c[i])].join(",")));
+  downloadCsv(selected ? short(selected) : "recording",rows);
+}
+function downloadCsv(name, rows) {
   const a = el("a");
   const url = URL.createObjectURL(new Blob([rows.join("\n")+"\n"],{type:"text/csv"}));
-  a.download = "forkfem-"+(selected ? short(selected) : "recording")+".csv";
+  a.download = "forkfem-"+name+".csv";
   a.href = url; a.click();
   setTimeout(()=>URL.revokeObjectURL(url),2000);
 }
@@ -158,44 +165,49 @@ function svg(tag, attrs, text) {
   if (text != null) s.textContent = text;
   return s;
 }
-function plot(container, steps, curves, cut = null) {
+function plot(container, steps, curves, cut = null, impact = null) {
   if (chart) chart.disconnect();
-  const drawing = svg("svg",{class:"plot",role:"img","aria-label":t("测点位移时程，单位毫米","Sensor displacement by step in mm")});
+  const title = impact ? impact.title : t("测点位移时程，单位毫米","Sensor displacement by step in mm");
+  const drawing = svg("svg",{class:"plot",role:"img","aria-label":title});
   const slider = el("input",null,"cursor");
   slider.type="range"; slider.min=0; slider.max=steps.length-1;
-  slider.value = steps.length-1;
+  slider.value = impact ? impact.index : steps.length-1;
   slider.setAttribute("aria-label",t("查看采样步","Inspect sample step"));
   const readout = el("div",null,"readout");
-  const colors = ["#2458d9","#008575","#ce641b"];
+  const colors = ["#2458d9","#008575","#ce641b","#834ab5","#ad376a"];
   const a = steps[0], b = steps.at(-1);
   const values = curves.flat();
   const maxAbs = Math.max(Math.abs(Math.min(...values)),Math.abs(Math.max(...values))) || 1;
   const magnitude = Math.pow(10,Math.floor(Math.log10(maxAbs)));
   const limit = Math.ceil(maxAbs / magnitude * 2) * magnitude / 2;
+  const low = impact && Math.min(...values)>=0 ? 0 : -limit;
   let hover;
   const draw = () => {
     const w = drawing.clientWidth, h = drawing.clientHeight;
     if (!w || !h) return;
-    const l=54, r=w-12, top=29, bottom=h-28;
+    const l=impact?66:54, r=w-12, top=29, bottom=h-28;
     const x = step => l+(r-l)*(step-a)/(b-a);
-    const y = mm => top+(bottom-top)*(limit-mm)/(limit*2);
+    const y = value => top+(bottom-top)*(limit-value)/(limit-low);
     drawing.setAttribute("viewBox",[0,0,w,h].join(" "));
     drawing.replaceChildren();
     const line = (x1,y1,x2,y2,stroke,dash="")=>svg("line",{x1,y1,x2,y2,stroke,"stroke-dasharray":dash});
     const text = (xx,yy,value,anchor="middle")=>svg("text",{x:xx,y:yy,"text-anchor":anchor},value);
-    for(let i=-2;i<=2;i++){
-      const v=i*limit/2, yy=y(v);
-      drawing.append(line(l,yy,r,yy,i===0?"#aabbd0":"#e0e7f1"),
+    for(let i=0;i<=4;i++){
+      const v=low+i*(limit-low)/4, yy=y(v);
+      drawing.append(line(l,yy,r,yy,v===0?"#aabbd0":"#e0e7f1"),
         text(l-9,yy+4,Math.abs(v)>0 && Math.abs(v)<.001 ? v.toExponential(1) : Number(v.toPrecision(4)),"end"));
     }
-    const n = Math.min(b-a, w < 500 ? 3 : 6);
+    const n = Math.min(impact?6:b-a, w < 500 ? 3 : 6);
     for(let i=0;i<=n;i++){
-      const step = Math.round(a+(b-a)*i/n);
-      drawing.append(text(x(step),h-6,step,i===n?"end":i===0?"start":"middle"));
+      const value = a+(b-a)*i/n, step = impact ? value : Math.round(value);
+      const tick = impact ? Number(step.toPrecision(w<500 ? 3 : 5)) : step;
+      drawing.append(text(x(step),h-6,tick,i===n?"end":i===0?"start":"middle"));
     }
     if(cut!==null) {
+      const right = impact && cut>(a+b)/2;
+      const label = impact ? t("分离","Separation") : t("分支起点 · ","Fork · ")+cut;
       drawing.append(line(x(cut),top-5,x(cut),bottom,"#859bb8","4 4"),
-        text(x(cut)+3,16,t("分支起点 · ","Fork · ")+cut,"start"));
+        text(x(cut)+(right?-3:3),16,label,right?"end":"start"));
     }
     curves.forEach((c,i)=>{
       drawing.append(svg("polyline",{
@@ -208,10 +220,13 @@ function plot(container, steps, curves, cut = null) {
       const xx = x(steps[index]);
       slider.value=index;
       cursor.replaceChildren(line(xx,top,xx,bottom,"#7b8ba1","3 3"));
-      readout.replaceChildren(el("span",t("第 "+steps[index]+" 步","Step "+steps[index])));
+      const sample = impact ? Number(steps[index].toPrecision(5))+" µs" :
+        t("第 "+steps[index]+" 步","Step "+steps[index]);
+      readout.replaceChildren(el("span",sample));
       curves.forEach((c,i)=>{
         cursor.append(svg("circle",{cx:xx,cy:y(c[index]),r:4.2,fill:colors[i],stroke:"white","stroke-width":1.5}));
-        readout.append(el("span","ABC"[i]+"  "+c[index].toPrecision(4)+" mm","abc"[i]));
+        const label = impact ? impact.labels[i] : "ABC"[i], unit = impact ? impact.unit : "mm";
+        readout.append(el("span",label+"  "+c[index].toPrecision(4)+" "+unit,"abcde"[i]));
       });
     }
     hover = e=>{
@@ -281,6 +296,90 @@ async function showSample(scroll=false) {
     cut,note,ids:[],meta
   }));
   if (scroll) scrollIfSmall();
+}
+async function showImpact() {
+  const token = ++viewRequest;
+  const reports = await api("impacts");
+  if (token!==viewRequest) return;
+  markSelected(null);
+  clearView();
+  const heading = add(el("div",null,"row"),el("h2",t("金属板落球冲击","Ball impact on a metal plate")));
+  workspace.append(heading);
+  if (!reports.length) {
+    workspace.append(el("p",t("暂无冲击报告。在另一终端使用相同的 --root 运行案例，再点「落球冲击」。",
+      "No impact reports yet. Run the example in another terminal with the same --root and choose Ball impact again."),"note"),
+      el("pre","python -m forkfem impact"));
+    scrollIfSmall();
+    return;
+  }
+  const picker = el("select"), target = el("div");
+  picker.setAttribute("aria-label",t("冲击报告，最新在前","Impact report, newest first"));
+  for (const item of reports) {
+    const stamp = new Date(item.modified*1000).toLocaleString(cn?"zh-CN":"en-GB");
+    picker.add(new Option(stamp+"  ·  "+short(item.id),item.id));
+  }
+  heading.append(picker);
+  workspace.append(target);
+  async function load() {
+    const request = ++fetching;
+    $("error").hidden=true;
+    if (chart) chart.disconnect();
+    target.replaceChildren();
+    const record = await api("impact",{id:picker.value});
+    if (target.isConnected && request===fetching) drawImpact(target,record);
+  }
+  picker.onchange=()=>load().catch(report);
+  await load();
+  if (target.isConnected) scrollIfSmall();
+}
+function drawImpact(target,record) {
+  const {model:m,history:h,summary:s,id}=record;
+  const fmt = value => Number(value.toPrecision(4));
+  const exportReport = () => {
+    const keys = Object.keys(h);
+    const rows = h.time_s.map((_,i)=>keys.map(key=>h[key][i]).join(","));
+    downloadCsv("impact-"+short(id),[keys.join(","),...rows]);
+  };
+  const info = [backendName(record.backend),m.cells.join(" × ")+" Hex8",
+    fmt(m.size_m[2]*1000)+" mm",fmt(m.mass_kg*1000)+" g",fmt(m.speed_m_s)+" m/s"].join("  ·  ");
+  target.append(el("div",info,"sub"),metricList([
+    [t("采样峰值力","Sampled peak force"),fmt(s.peak_force_n)+" N"],
+    [t("板中心位移绝对峰值","Peak |centre motion|"),fmt(s.peak_center_m*1e6)+" µm"],
+    [t("首次观察到分离","First separation observed"),s.separated?fmt(s.first_separation_s*1e6)+" µs":t("未观察到","Not observed")],
+    [t("球的末速度","Final ball velocity"),fmt(s.final_ball_m_s)+" m/s"],
+    [t("最大相对能量漂移","Max relative energy drift"),s.max_relative_energy_drift.toExponential(2)],
+    [t("最大相对动量误差","Max relative momentum error"),s.max_relative_momentum_error.toExponential(2)],
+    [t("时间步","Time step"),fmt(record.dt_s*1e6)+" µs"],
+    [t("样本数","Samples"),h.time_s.length]
+  ]));
+  const center=t("板中心","Plate centre"), ball=t("球","Ball"), force=t("接触力","Contact force");
+  const views = [
+    [force,"N",1,["force_n"],[force]],
+    [t("板中心位移","Plate centre displacement"),"µm",1e6,["center_m"],[center]],
+    [t("球与板位移","Ball and plate displacement"),"µm",1e6,["ball_m","center_m"],[ball,center]],
+    [t("球速度","Ball velocity"),"m/s",1,["ball_m_s"],[ball]],
+    [t("压入量","Indentation"),"µm",1e6,["overlap_m"],[t("压入量","Indentation")]],
+    [t("能量","Energy"),"µJ",1e6,["total_j","ball_kinetic_j","plate_kinetic_j","strain_j","contact_j"],
+      [t("总能量","Total"),t("球动能","Ball KE"),t("板动能","Plate KE"),t("应变能","Strain"),t("接触能","Contact")]]
+  ];
+  const menu=el("select"), graph=el("div"), time=h.time_s.map(v=>v*1e6);
+  menu.setAttribute("aria-label",t("选择显示量","Plot quantity"));
+  views.forEach(([name,unit],i)=>menu.add(new Option(name+" / "+unit,i)));
+  menu.onchange=()=>{
+    const [title,unit,scale,keys,labels]=views[menu.value];
+    const index = graph.querySelector("input")?.value ?? h.force_n.indexOf(s.peak_force_n);
+    graph.replaceChildren();
+    const separation = s.separated ? s.first_separation_s*1e6 : null;
+    plot(graph,time,keys.map(key=>h[key].map(v=>v*scale)),separation,{title,labels,unit,index});
+  };
+  target.append(add(el("div",null,"row impact-controls"),menu,el("small",t("时间 / µs","Time / µs"))),graph,
+    add(el("div",null,"actions"),button(t("导出 CSV","Export CSV"),exportReport),
+      button(t("本地 Qwen 分析","Local Qwen"),()=>preview(null,id),"primary")),
+    el("div",t("向上为正。接触力为球所受的力。曲线来自本地采样，可能遗漏峰值。此报告未封存，不能用于断点续算。",
+      "Up is positive. Contact force acts on the ball. Sampling may miss peaks. This local report is unsealed and cannot be restarted."),"note"),
+    codebox(t("报告编号、参数与采样","Report ID, parameters and sampling"),
+      JSON.stringify({id,model:m,steps:record.steps,stride:record.stride,dt_s:record.dt_s},null,2)));
+  menu.onchange();
 }
 async function change(action, job) {
   if (action==="cancel" && !confirm(t("确认取消排队任务 ","Cancel this waiting job ")+(job.request_key||short(job.id))+"?")) return;
@@ -445,9 +544,9 @@ function editJob(parent=null) {
     finally { submit.disabled=false; }
   };
 }
-async function preview(ids) {
+async function preview(ids,impactId=null) {
   const modal=showModal(t("本地 Qwen 分析","Local Qwen analysis"));
-  const params={ids,lang:cn?"zh":"en"};
+  const params={...(impactId?{impact_id:impactId}:{ids}),lang:cn?"zh":"en"};
   body.append(el("p",t("正在读取指标…","Preparing measurements…")));
   const result=await api("preview",params);
   if(modal!==modalRequest) return;
@@ -502,6 +601,7 @@ async function init() {
   $("new").onclick=()=>editJob();
   $("help").onclick=guide;
   $("sample").onclick=()=>showSample(true).catch(report);
+  $("impact").onclick=()=>showImpact().catch(report);
   $("search").oninput=()=>{
     clearTimeout(timer); page=0;
     timer=setTimeout(()=>refresh().catch(report),180);

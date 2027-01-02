@@ -78,6 +78,8 @@ aside.panel { padding:20px }
 .cursor { width:100%; padding:0; margin:8px 0; accent-color:var(--blue); cursor:ew-resize }
 .readout { display:flex; font-size:13px; align-items:center; gap:6px 16px; flex-wrap:wrap; font-weight:550; line-height:1.5; min-height:24px }
 .a { color:var(--a) }.b { color:var(--b) }.c { color:#af5115 }
+.d { color:#834ab5 }.e { color:#ad376a }
+.impact-controls { margin-top:16px }
 .note { display:flex; align-items:center; gap:11px; padding:13px 15px; margin:18px 0 0; background:#eff5ff; border-radius:8px; font-size:14px; color:#264470 }
 .note b { white-space:nowrap }
 .actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:16px }

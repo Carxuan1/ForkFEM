@@ -1,4 +1,6 @@
-# Numerical model and limits
+# Cantilever model and limits
+
+For two-way sphere contact and the plate's energy and momentum checks, see [Ball impact](impact.md). The [operator index](operators.md) distinguishes general routines from the uniform-grid solver.
 
 All solver values use m, kg, s, Pa and J. The viewer converts displacement to mm and time to ms. The domain is one rectangular parallelepiped with all three displacement components fixed on the face at x = 0. Other faces are traction free. There is no body force, contact, material damping or damage. A velocity field excites free vibration.
 

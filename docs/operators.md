@@ -90,8 +90,8 @@ python -m unittest discover -s tests -p "test_impact*.py" -v
 rotated elasticity and a corner inversion missed by Gauss sampling.
 [Impact tests](../tests/test_impact.py) cover action and reaction, rebound and time refinement.
 The two CUDA kernels compiled offline with NVRTC 12.4 for `compute_80`.
-Device execution and [impact parity](../tests/test_impact_cuda.py) remain unverified.
+The [impact device tests](../tests/test_impact_cuda.py) passed on a GeForce RTX 5070 Ti. See [paired timings and errors](impact-benchmark.md).
 
 算子测试覆盖畸变单元虚功、材料轴旋转和高斯点未发现的角点倒置。冲击测试覆盖作用力与反作用力、
-回弹和时间步细化。两个 CUDA 核仅实测通过 NVRTC 12.4 的 `compute_80` 离线编译。
-GPU 实机执行及冲击算例的双后端一致性尚未验证。
+回弹和时间步细化。两个 CUDA 核已通过 NVRTC 12.4 的 `compute_80` 离线编译。
+GeForce RTX 5070 Ti 实机测试通过，详见[冲击算例双后端计时与误差](impact-benchmark.md)。

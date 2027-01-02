@@ -33,6 +33,8 @@ Choose **Local Qwen**, review the measurements and click **Send to local Qwen**.
 
 After installation, run `python -m forkfem impact` in the same working directory. Open the printed folder's `plot.svg` or choose **Ball impact** in Harness. Inspect force, center displacement, rebound and energy. Export the SI histories or preview a local Qwen analysis. The default case runs on CPU and needs no worker.
 
+See the [paired CPU/CUDA measurements](docs/impact-benchmark.md) for four alternating pairs on the default mesh. CPU was faster with all 949 samples. CUDA was faster for stepping with only a final readback.
+
 The [bilingual guide](docs/impact.md) covers height or speed input, mesh sensitivity, time refinement, a 100-case manifest and optional CUDA comparisons. See the [operator index](docs/operators.md) for reusable Hex8, material frame, elasticity, assembly, contact and balance functions. The example uses synthetic inputs and has no experimental validation.
 
 ## Three questions behind ForkFEM

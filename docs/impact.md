@@ -108,11 +108,11 @@ python -m forkfem qwen --impact REPORT_ID --lang en
 python -m examples.impact_benchmark --nvrtc-only
 ```
 
-The second command compiles both kernels without opening a device. Offline compilation passed with NVRTC 12.4 targeting compute_80. **The impact path has not been tested on a GPU.** With a reserved device, follow the [hardware test instructions](verification.md) or run the following commands.
+The second command compiles both kernels without opening a device. Offline compilation passed with NVRTC 12.4 targeting compute_80. The [paired device results](impact-benchmark.md) cover timing, accuracy and restart on a GeForce RTX 5070 Ti. With a reserved device, follow the [hardware test instructions](verification.md) or run the following commands.
 
 ```bash
 python -m forkfem impact --backend cuda
-python -m examples.impact_benchmark --cuda --repeat 3
+python -m examples.impact_pairs --cuda --repeat 4
 ```
 
-Each device step applies the contact impulses and moves the sphere before the existing brick kernel updates the plate. State stays resident between synchronized snapshots. Diagnostics run on CPU. There is no silent fallback. The [benchmark](../examples/impact_benchmark.py) uses the same mesh, steps, FP64 and stride 1 on both paths. It times mesh and device setup, compilation, advancement, synchronization, diagnostics and cleanup, excluding report writes. It reports individual times, medians and history and peak errors. For this fixed case it requires relative energy drift below 10⁻³, momentum residual below 10⁻⁷, and CPU/GPU relative history L2 and peak errors below 10⁻⁸. No GPU speedup is claimed.
+Each device step applies the contact impulses and moves the sphere before the existing brick kernel updates the plate. State stays resident between synchronized snapshots. Diagnostics run on CPU. There is no silent fallback. The [paired benchmark](../examples/impact_pairs.py) calls the [original comparison checks](../examples/impact_benchmark.py) and uses the same mesh, steps, FP64 and stride 1 on both paths. It times mesh and device setup, compilation, advancement, synchronization, diagnostics and cleanup, excluding report writes. It reports individual times, medians and history and peak errors. For this fixed case it requires relative energy drift below 10⁻³, momentum residual below 10⁻⁷, and CPU/GPU relative history L2 and peak errors below 10⁻⁸. A second timing isolates advancement and final readback. See the paired results for both measurements.

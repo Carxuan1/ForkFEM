@@ -33,6 +33,8 @@ python -m forkfem harness --manage --qwen
 
 安装后在同一目录运行 `python -m forkfem impact`。打开输出目录中的 `plot.svg`，或在 Harness 点「落球冲击」，可查看接触力、板中心位移、球的回弹与能量变化，导出 SI 制时程或预览本机 Qwen 分析。默认用 CPU 前台计算，无需启动队列工作进程。
 
+[CPU 与 CUDA 实测](docs/impact-benchmark.md)给出了四组交替计时。默认网格保存 949 个采样点时 CPU 更快，只测时间推进与末态回传时 CUDA 更快。
+
 [中文案例指南](docs/impact.zh-CN.md)给出初速与落高输入、网格敏感性、步长细化、100 工况清单和可选 CUDA 对照。[算子索引](docs/operators.md)列出可复用的 Hex8、材料坐标、弹性、内力装配、接触及守恒检查入口。案例采用合成输入，未经实验验证。
 
 ## 做仿真时的三个问题

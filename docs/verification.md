@@ -11,6 +11,8 @@ python -m forkfem demo --mode axial
 
 The default suite skips three hardware tests, including the [impact state and restart comparison](../tests/test_impact_cuda.py). Do not count a skip as a pass. For the plate time study, mesh sensitivity, CPU benchmark and offline compilation check, see [impact verification](impact.md#reproduce-the-numerical-checks).
 
+The [ball impact measurements](impact-benchmark.md) give individual CPU and CUDA timings, field and history errors, and a device-only test command for this case.
+
 To exercise a dedicated NVIDIA device with CUDA Toolkit 12 or later, first obtain the device through your host's resource policy. ForkFEM's own cooperative lock covers other instances using the same pool.
 
 PowerShell

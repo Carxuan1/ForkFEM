@@ -108,11 +108,11 @@ python -m forkfem qwen --impact REPORT_ID --lang zh
 python -m examples.impact_benchmark --nvrtc-only
 ```
 
-第二条只用 NVRTC 离线编译两个内核，不打开 GPU。本次在 NVRTC 12.4、目标 compute_80 下通过。**未在 GPU 实机上验证冲击算例。** 获得设备调度许可后，按[硬件测试说明](verification.md)启用真机测试，或执行以下命令。
+第二条只用 NVRTC 离线编译两个内核，不打开 GPU。本次在 NVRTC 12.4、目标 compute_80 下通过。已在 GeForce RTX 5070 Ti 上完成[双后端计时、精度与重启实测](impact-benchmark.md)。 获得设备调度许可后，按[硬件测试说明](verification.md)启用真机测试，或执行以下命令。
 
 ```bash
 python -m forkfem impact --backend cuda
-python -m examples.impact_benchmark --cuda --repeat 3
+python -m examples.impact_pairs --cuda --repeat 4
 ```
 
-CUDA 每步先更新球与板的接触冲量，再复用梁求解器的板内力和推进内核。状态驻留显存，采样时同步取回，CPU 负责诊断。指定 CUDA 后不会静默切换后端。[基准脚本](../examples/impact_benchmark.py)对双方使用相同网格、步数、双精度和逐步采样，计时覆盖建模、设备初始化、编译、推进、同步、诊断及清理，不含报告写盘。脚本报告原始耗时、中位数与时程和峰值误差。默认工况要求最大相对能量漂移小于 10⁻³、动量残差小于 10⁻⁷，CPU 和 GPU 时程相对 L2 及峰值相对误差均小于 10⁻⁸。未给出 GPU 加速结论。
+CUDA 每步先更新球与板的接触冲量，再复用梁求解器的板内力和推进内核。状态驻留显存，采样时同步取回，CPU 负责诊断。指定 CUDA 后不会静默切换后端。[配对基准](../examples/impact_pairs.py)沿用[原有误差检查](../examples/impact_benchmark.py)，对双方使用相同网格、步数、双精度和逐步采样，计时覆盖建模、设备初始化、编译、推进、同步、诊断及清理，不含报告写盘。脚本报告原始耗时、中位数与时程和峰值误差。默认工况要求最大相对能量漂移小于 10⁻³、动量残差小于 10⁻⁷，CPU 和 GPU 时程相对 L2 及峰值相对误差均小于 10⁻⁸。另一次独立计时只覆盖时间推进和末态回传。两种计时的结果详见实测报告。
